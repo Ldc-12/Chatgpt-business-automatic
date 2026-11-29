@@ -151,6 +151,8 @@ def calculate_record(record):
 
 def spreadsheet_safe(value):
     text = "" if value is None else str(value)
+    if text.startswith("'"):
+        return "'" + text
     stripped = text.lstrip(" \t\r\n")
     if text[:1] in ("\t", "\r", "\n") or stripped[:1] in ("=", "+", "-", "@"):
         return "'" + text
@@ -160,6 +162,8 @@ def spreadsheet_safe(value):
 def restore_spreadsheet_text(value):
     if not isinstance(value, str) or not value.startswith("'"):
         return value
+    if value.startswith("''"):
+        return value[1:]
     original = value[1:]
     stripped = original.lstrip(" \t\r\n")
     if original[:1] in ("\t", "\r", "\n") or stripped[:1] in ("=", "+", "-", "@"):

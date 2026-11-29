@@ -87,7 +87,8 @@ def test_csv_roundtrip_formula_protection_and_gb18030(tmp_path):
     assert raw.startswith(b"\xef\xbb\xbf")
     text = raw.decode("utf-8-sig")
     assert "'=HYPERLINK" in text
-    assert "'  @SUM" in text
+    assert "'@SUM" in text
+    assert module.spreadsheet_safe("  @SUM(A1:A2)") == "'  @SUM(A1:A2)"
 
     restored = module.WasteStore(tmp_path / "restored.json")
     assert restored.import_csv(exported) == 1

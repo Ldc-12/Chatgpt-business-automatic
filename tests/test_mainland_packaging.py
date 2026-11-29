@@ -773,3 +773,19 @@ def test_xianyu_condition_report_readme_discloses_self_check_and_privacy_limits(
     assert "序列号尾号" in text
     assert "不构成专业鉴定" in text
     assert "不连接或抓取闲鱼" in text
+
+
+def test_store_waste_loss_assistant_is_in_build_matrix_launcher_license_series_and_manual():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "mainland-exe.yml").read_text(encoding="utf-8")
+    launcher = (root / "apps" / "实用效率工具箱.py").read_text(encoding="utf-8")
+    license_tests = (root / "tests" / "test_mainland_license.py").read_text(encoding="utf-8")
+    series_builder = (root / "tools" / "build_mainland_series_packages.py").read_text(encoding="utf-8")
+    assert "key: store-waste" in workflow
+    assert "apps/门店损耗报损与毛利影响分析助手.py" in workflow
+    assert "tests/test_mainland_store_waste.py" in workflow
+    assert "MainlandStoreWasteLossAssistant.exe" in launcher
+    assert "门店损耗报损与毛利影响分析助手" in license_tests
+    assert '"store-waste"' in series_builder
+    assert (root / "docs" / "manuals" / "44-门店损耗报损与毛利影响分析助手-用户说明书.md").is_file()
+    assert len(APP_ENTRYPOINTS) == 44

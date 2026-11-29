@@ -29,6 +29,7 @@ class App:
         self.function_filter=tk.StringVar(value="全部结论")
         function_box=ttk.Combobox(filters,textvariable=self.function_filter,values=("全部结论",*FUNCTION_VALUES),state="readonly",width=12); function_box.pack(side="left",padx=(4,10)); function_box.bind("<<ComboboxSelected>>",lambda _event:self.refresh())
         ttk.Label(filters,text="检测日期").pack(side="left")
+        ttk.Label(filters,text="从").pack(side="left")
         self.date_from_var=tk.StringVar(); self.date_to_var=tk.StringVar()
         from_entry=ttk.Entry(filters,textvariable=self.date_from_var,width=11); from_entry.pack(side="left",padx=(4,2)); from_entry.bind("<KeyRelease>",lambda _event:self.refresh())
         ttk.Label(filters,text="至").pack(side="left")
@@ -152,7 +153,7 @@ class App:
         if path:
             try:
                 generate_batch_reports_zip(self.visible_rows,Path(path))
-                messagebox.showinfo("筛选报告包已生成",f"已为当前筛选的 {len(self.visible_rows)} 件商品生成 PDF，并附带 CSV 索引与 SHA256 清单：\\n{path}")
+                messagebox.showinfo("筛选报告包已生成",f"已为当前筛选的 {len(self.visible_rows)} 件商品生成 PDF，并附带 CSV 索引与 SHA256 清单：\n{path}")
             except Exception as exc: messagebox.showerror("生成失败",str(exc))
     def export_pdf(self):
         row=self.selected_row()

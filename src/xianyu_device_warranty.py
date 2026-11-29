@@ -497,7 +497,7 @@ def self_test():
         assert store.summary()["记录数"] == 1
         csv_path = root / "devices.csv"
         store.export_csv(csv_path)
-        assert b"SN-SELF-2026-001" not in csv_path.read_bytes()
+        assert b"SN-SELF-2026-0001" not in csv_path.read_bytes()
         backup = root / "backup.json"
         store.backup(backup)
         restored = DeviceWarrantyStore(root / "restored.json")

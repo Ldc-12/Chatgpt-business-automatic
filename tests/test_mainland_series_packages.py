@@ -23,8 +23,8 @@ def _make_inputs(tmp_path):
 def test_series_catalog_covers_all_44_products_once():
     MODULE.validate_catalog()
     assigned = [key for series in MODULE.SERIES for key in series["products"]]
-    assert len(MODULE.PRODUCTS) == 44
-    assert len(assigned) == 44
+    assert len(MODULE.PRODUCTS) == 45
+    assert len(assigned) == 45
     assert set(assigned) == set(MODULE.PRODUCTS)
     assert len(assigned) == len(set(assigned))
 
@@ -70,7 +70,7 @@ def test_catalog_names_all_five_series_and_full_package():
     for series in MODULE.SERIES:
         assert series["title"] in catalog
     assert "全系列 F" in catalog
-    assert "44 款业务软件 + 工具箱启动器" in catalog
+    assert "45 款业务软件 + 工具箱启动器" in catalog
 
 
 
@@ -177,8 +177,8 @@ def test_static_series_catalog_lists_each_business_product_once():
     catalog = catalog_path.read_text(encoding="utf-8")
     for name, _, _ in MODULE.PRODUCTS.values():
         assert catalog.count(f"- {name}\n") == 1, name
-    assert "| C | 财务与交易系列 | 15 |" in catalog
-    assert "| F | 全系列综合套餐 | 44 款业务软件 + 工具箱启动器 |" in catalog
+    assert "| C | 财务与交易系列 | 16 |" in catalog
+    assert "| F | 全系列综合套餐 | 45 款业务软件 + 工具箱启动器 |" in catalog
 
 
 
@@ -227,7 +227,7 @@ def test_finance_series_contains_xianyu_pick_pack_checklist():
     assert "xianyu-pick-pack" in finance["products"]
     assert MODULE.PRODUCTS["xianyu-pick-pack"][1] == "MainlandXianyuPickPackAssistant.exe"
     assert MODULE.PRODUCTS["xianyu-pick-pack"][2] == "37-闲鱼订单拣货与打包清单助手-用户说明书.md"
-    assert len(finance["products"]) == 15
+    assert len(finance["products"]) == 16
 
 
 def test_finance_series_contains_xianyu_freight_calculator():
@@ -235,7 +235,7 @@ def test_finance_series_contains_xianyu_freight_calculator():
     assert "xianyu-freight-calc" in finance["products"]
     assert MODULE.PRODUCTS["xianyu-freight-calc"][1] == "MainlandXianyuFreightCalculator.exe"
     assert MODULE.PRODUCTS["xianyu-freight-calc"][2] == "38-闲鱼运费试算与包装规格助手-用户说明书.md"
-    assert len(finance["products"]) == 15
+    assert len(finance["products"]) == 16
 
 
 def test_finance_series_contains_xianyu_consignment_settlement():
@@ -243,7 +243,7 @@ def test_finance_series_contains_xianyu_consignment_settlement():
     assert "xianyu-consignment" in finance["products"]
     assert MODULE.PRODUCTS["xianyu-consignment"][1] == "MainlandXianyuConsignmentSettlement.exe"
     assert MODULE.PRODUCTS["xianyu-consignment"][2] == "39-闲鱼寄售代卖结算助手-用户说明书.md"
-    assert len(finance["products"]) == 15
+    assert len(finance["products"]) == 16
 
 
 def test_store_series_contains_purchase_order_and_partial_delivery_tracker():
@@ -259,7 +259,7 @@ def test_finance_series_contains_xianyu_negotiation_conversion_review():
     assert "xianyu-negotiation-review" in finance["products"]
     assert MODULE.PRODUCTS["xianyu-negotiation-review"][1] == "MainlandXianyuNegotiationReview.exe"
     assert MODULE.PRODUCTS["xianyu-negotiation-review"][2] == "41-闲鱼询价转化与议价复盘助手-用户说明书.md"
-    assert len(finance["products"]) == 15
+    assert len(finance["products"]) == 16
 
 
 def test_store_series_contains_barcode_label_studio():
@@ -274,7 +274,7 @@ def test_finance_series_contains_xianyu_pre_sale_condition_report():
     assert "xianyu-condition-report" in finance["products"]
     assert MODULE.PRODUCTS["xianyu-condition-report"][1] == "MainlandXianyuConditionReport.exe"
     assert MODULE.PRODUCTS["xianyu-condition-report"][2] == "43-闲鱼售前质检与成色报告助手-用户说明书.md"
-    assert len(finance["products"]) == 15
+    assert len(finance["products"]) == 16
 
 
 def test_store_series_contains_waste_loss_and_gross_profit_impact_assistant():
@@ -283,3 +283,11 @@ def test_store_series_contains_waste_loss_and_gross_profit_impact_assistant():
     assert MODULE.PRODUCTS["store-waste"][1] == "MainlandStoreWasteLossAssistant.exe"
     assert MODULE.PRODUCTS["store-waste"][2] == "44-门店损耗报损与毛利影响分析助手-用户说明书.md"
     assert len(store_series["products"]) == 17
+
+def test_xianyu_device_warranty_is_in_finance_series_and_catalog():
+    finance = next(item for item in MODULE.SERIES if item["code"] == "C")
+    assert "xianyu-device-warranty" in finance["products"]
+    assert len(finance["products"]) == 16
+    assert MODULE.PRODUCTS["xianyu-device-warranty"][1] == "MainlandXianyuDeviceWarrantyLedger.exe"
+    assert MODULE.PRODUCTS["xianyu-device-warranty"][2] == "45-闲鱼数码质保与序列号指纹台账-用户说明书.md"
+    assert "闲鱼数码质保与序列号指纹台账" in MODULE.render_catalog()

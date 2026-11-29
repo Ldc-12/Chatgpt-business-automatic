@@ -324,7 +324,11 @@ class DeviceWarrantyStore:
             raise ValueError("未找到设备记录")
         merged = dict(current)
         merged.update(values)
-        if not str(values.get("序列号") or "").strip() and not values.get("序列号指纹"):
+        if str(values.get("序列号") or "").strip():
+            if "序列号指纹" not in values:
+                merged.pop("序列号指纹", None)
+                merged.pop("序列号后四位", None)
+        elif not values.get("序列号指纹"):
             merged["序列号指纹"] = current["序列号指纹"]
             merged["序列号后四位"] = current["序列号后四位"]
         row = normalize_record(merged)

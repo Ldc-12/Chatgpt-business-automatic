@@ -195,12 +195,21 @@ def test_invalid_period_rejected(tmp_path):
         store.report_rows("2026-12-01", "2026-11-01")
 
 
-def test_read_only_recovery_mode_preserves_corrupt_original(tmp_path):
+def test_read_only_recovery_mode_preserves_corrupt_original_and_restores_valid_backup(tmp_path):
     path = tmp_path / "waste.json"
     path.write_text("{broken", encoding="utf-8")
     before = path.read_bytes()
-    store = module.WasteStore.open_for_recovery(path)
-    assert store.read_only is True
+    recovery = module.WasteStore.open_for_recovery(path)
+    assert recovery.read_only is True
     with pytest.raises(ValueError, match="只读恢复模式"):
-        store.add(row())
+        recovery.add(row())
     assert path.read_bytes() == before
+
+    source = module.WasteStore(tmp_path / "source.json")
+    source.add(row())
+    backup = tmp_path / "valid-backup.json"
+    source.backup(backup)
+    recovery.restore(backup)
+    assert recovery.read_only is False
+    assert recovery.records[0]["记录编号"] == "W001"
+    assert module.WasteStore(path).records == recovery.records

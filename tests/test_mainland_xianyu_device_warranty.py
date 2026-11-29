@@ -254,3 +254,12 @@ def test_summary_search_and_status_filter(tmp_path):
 
 def test_self_test_entrypoint_creates_local_backup_and_redacted_export():
     module.self_test()
+
+
+
+def test_update_replaces_serial_fingerprint_when_new_serial_is_entered(tmp_path):
+    store = module.DeviceWarrantyStore(tmp_path / "devices.json")
+    original = store.add(row())
+    updated = store.update("D001", {"序列号": "SN-DEVICE-2026-9999"})
+    assert updated["序列号指纹"] != original["序列号指纹"]
+    assert updated["序列号后四位"] == "9999"

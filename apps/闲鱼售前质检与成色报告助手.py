@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
-from src.xianyu_condition_report import FIELDS, FUNCTION_VALUES, GRADE_VALUES, MULTILINE_FIELDS, PRODUCT, ConditionStore, default_data_path, disclosure_text, generate_report_pdf, generate_batch_reports_zip, self_test
+from src.xianyu_condition_report import FIELDS, FUNCTION_VALUES, GRADE_VALUES, MULTILINE_FIELDS, PRODUCT, ConditionStore, default_data_path, disclosure_text, filter_condition_rows, export_rows_csv, generate_report_pdf, generate_batch_reports_zip, self_test
 
 DISPLAY_COLUMNS=("商品编号","商品名称","品类","成色等级","功能检测结论","检测日期","建议售价")
 
@@ -21,6 +21,21 @@ class App:
         search=ttk.Frame(root,padding=(8,0,8,6)); search.pack(fill="x")
         ttk.Label(search,text="搜索商品编号、名称、品类、型号或瑕疵：").pack(side="left")
         self.search_var=tk.StringVar(); entry=ttk.Entry(search,textvariable=self.search_var,width=48); entry.pack(side="left",padx=6); entry.bind("<KeyRelease>",lambda _event:self.refresh())
+        filters=ttk.Frame(root,padding=(8,0,8,6)); filters.pack(fill="x")
+        ttk.Label(filters,text="成色").pack(side="left")
+        self.grade_filter=tk.StringVar(value="全部成色")
+        grade_box=ttk.Combobox(filters,textvariable=self.grade_filter,values=("全部成色",*GRADE_VALUES),state="readonly",width=12); grade_box.pack(side="left",padx=(4,10)); grade_box.bind("<<ComboboxSelected>>",lambda _event:self.refresh())
+        ttk.Label(filters,text="功能结论").pack(side="left")
+        self.function_filter=tk.StringVar(value="全部结论")
+        function_box=ttk.Combobox(filters,textvariable=self.function_filter,values=("全部结论",*FUNCTION_VALUES),state="readonly",width=12); function_box.pack(side="left",padx=(4,10)); function_box.bind("<<ComboboxSelected>>",lambda _event:self.refresh())
+        ttk.Label(filters,text="检测日期").pack(side="left")
+        self.date_from_var=tk.StringVar(); self.date_to_var=tk.StringVar()
+        from_entry=ttk.Entry(filters,textvariable=self.date_from_var,width=11); from_entry.pack(side="left",padx=(4,2)); from_entry.bind("<KeyRelease>",lambda _event:self.refresh())
+        ttk.Label(filters,text="至").pack(side="left")
+        to_entry=ttk.Entry(filters,textvariable=self.date_to_var,width=11); to_entry.pack(side="left",padx=(2,8)); to_entry.bind("<KeyRelease>",lambda _event:self.refresh())
+        ttk.Button(filters,text="导出筛选 CSV",command=self.export_filtered_csv).pack(side="left",padx=2)
+        ttk.Button(filters,text="导出筛选报告包",command=self.export_filtered_reports).pack(side="left",padx=2)
+        self.visible_rows=[]
         area=ttk.Frame(root,padding=(8,0,8,4)); area.pack(fill="both",expand=True)
         self.tree=ttk.Treeview(area,columns=DISPLAY_COLUMNS,show="headings",selectmode="extended")
         for column,width in zip(DISPLAY_COLUMNS,(125,190,100,105,120,105,100)):
@@ -31,11 +46,24 @@ class App:
 
     def refresh(self):
         self.tree.delete(*self.tree.get_children()); query=self.search_var.get().strip().casefold()
-        rows=[row for row in self.store.rows if not query or query in " ".join(str(row.get(k,"")) for k in FIELDS).casefold()]
+        try:
+            rows=filter_condition_rows(
+                self.store.rows,
+                grade=self.grade_filter.get(),
+                function_result=self.function_filter.get(),
+                date_from=self.date_from_var.get(),
+                date_to=self.date_to_var.get(),
+            )
+        except ValueError as exc:
+            self.visible_rows=[]
+            self.status.set(f"筛选条件无效：{exc}｜日期格式请使用 YYYY-MM-DD")
+            return
+        rows=[row for row in rows if not query or query in " ".join(str(row.get(k,"")) for k in FIELDS).casefold()]
         rows.sort(key=lambda row:(row["检测日期"],row["商品编号"].casefold()),reverse=True)
+        self.visible_rows=rows
         for row in rows: self.tree.insert("","end",iid=row["记录编号"],values=tuple(row[field] for field in DISPLAY_COLUMNS))
         pending=sum(1 for row in self.store.rows if row["功能检测结论"]=="未完成检测" or row["成色等级"]=="待检测")
-        self.status.set(f"显示：{len(rows)}/{len(self.store.rows)}｜待完成检测：{pending}｜本地数据：{self.store.path}")
+        self.status.set(f"筛选结果：{len(rows)}/{len(self.store.rows)}｜待完成检测：{pending}｜本地数据：{self.store.path}")
 
     def selected_rows(self):
         selected=set(self.tree.selection())
@@ -102,8 +130,30 @@ class App:
         path=filedialog.asksaveasfilename(initialfile="闲鱼售前质检记录.csv",defaultextension=".csv",filetypes=[("CSV 文件","*.csv")])
         if path:
             try:
-                count=self.store.export_csv(path); messagebox.showinfo("导出完成",f"已导出 {count} 行（UTF-8 BOM，公式安全处理）")
+                count=self.store.export_csv(path); messagebox.showinfo("导出完成",f"已导出全部 {count} 行（UTF-8 BOM，公式安全处理）")
             except (ValueError,OSError) as exc: messagebox.showerror("导出失败",str(exc))
+
+    def export_filtered_csv(self):
+        if not self.visible_rows:
+            messagebox.showwarning("没有可导出的记录","当前筛选结果为空，请调整筛选条件后再导出")
+            return
+        path=filedialog.asksaveasfilename(initialfile=f"闲鱼质检筛选结果-{len(self.visible_rows)}条.csv",defaultextension=".csv",filetypes=[("CSV 文件","*.csv")])
+        if path:
+            try:
+                count=export_rows_csv(self.visible_rows,Path(path))
+                messagebox.showinfo("筛选 CSV 已导出",f"已导出当前筛选的 {count} 条记录（UTF-8 BOM，公式安全处理）")
+            except (ValueError,OSError) as exc: messagebox.showerror("导出失败",str(exc))
+
+    def export_filtered_reports(self):
+        if not self.visible_rows:
+            messagebox.showwarning("没有可导出的记录","当前筛选结果为空，请调整筛选条件后再导出")
+            return
+        path=filedialog.asksaveasfilename(initialfile=f"闲鱼质检筛选报告包-{len(self.visible_rows)}件.zip",defaultextension=".zip",filetypes=[("ZIP 报告包","*.zip")])
+        if path:
+            try:
+                generate_batch_reports_zip(self.visible_rows,Path(path))
+                messagebox.showinfo("筛选报告包已生成",f"已为当前筛选的 {len(self.visible_rows)} 件商品生成 PDF，并附带 CSV 索引与 SHA256 清单：\\n{path}")
+            except Exception as exc: messagebox.showerror("生成失败",str(exc))
     def export_pdf(self):
         row=self.selected_row()
         if not row: messagebox.showwarning("请选择商品","请先选择一条质检记录"); return

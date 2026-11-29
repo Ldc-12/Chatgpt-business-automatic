@@ -22,7 +22,7 @@ class App(tk.Tk):
     def __init__(self):
         require_license(PRODUCT)
         super().__init__()
-        self.store = WasteStore(default_data_path())
+        self.store = WasteStore.open_for_recovery(default_data_path())
         self.title(PRODUCT)
         self.geometry("1380x760")
         self.minsize(1100, 620)
@@ -99,17 +99,23 @@ class App(tk.Tk):
         return self.table.item(selected[0], "values")[0]
 
     def refresh(self):
-        try:
-            summary = self.store.summary(self.start_var.get(), self.end_var.get())
-            rows = self.store.report_rows(self.start_var.get(), self.end_var.get(), self.search_var.get())
-        except Exception as exc:
-            messagebox.showerror("筛选失败", str(exc))
-            return
-        self.summary_var.set(
-            f"记录：{summary['记录数']}    待复核：{summary['待复核记录数']}    "
-            f"损耗成本：¥{summary['损耗成本']}    可回收：¥{summary['可回收金额']}    "
-            f"净损耗：¥{summary['净损耗金额']}"
-        )
+        if self.store.read_only:
+            self.summary_var.set(
+                f"只读恢复模式：{self.store.load_error or '台账无法读取'}。请使用有效 JSON 备份恢复；原始文件不会被覆盖。"
+            )
+            rows = []
+        else:
+            try:
+                summary = self.store.summary(self.start_var.get(), self.end_var.get())
+                rows = self.store.report_rows(self.start_var.get(), self.end_var.get(), self.search_var.get())
+            except Exception as exc:
+                messagebox.showerror("筛选失败", str(exc))
+                return
+            self.summary_var.set(
+                f"记录：{summary['记录数']}    待复核：{summary['待复核记录数']}    "
+                f"损耗成本：¥{summary['损耗成本']}    可回收：¥{summary['可回收金额']}    "
+                f"净损耗：¥{summary['净损耗金额']}"
+            )
         for child in self.table.get_children():
             self.table.delete(child)
         for row in rows:

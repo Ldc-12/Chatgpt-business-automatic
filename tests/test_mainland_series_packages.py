@@ -275,3 +275,11 @@ def test_finance_series_contains_xianyu_pre_sale_condition_report():
     assert MODULE.PRODUCTS["xianyu-condition-report"][1] == "MainlandXianyuConditionReport.exe"
     assert MODULE.PRODUCTS["xianyu-condition-report"][2] == "43-闲鱼售前质检与成色报告助手-用户说明书.md"
     assert len(finance["products"]) == 15
+
+
+def test_store_series_contains_waste_loss_and_gross_profit_impact_assistant():
+    store_series = next(item for item in MODULE.SERIES if item["code"] == "B")
+    assert "store-waste" in store_series["products"]
+    assert MODULE.PRODUCTS["store-waste"][1] == "MainlandStoreWasteLossAssistant.exe"
+    assert MODULE.PRODUCTS["store-waste"][2] == "44-门店损耗报损与毛利影响分析助手-用户说明书.md"
+    assert len(store_series["products"]) == 17

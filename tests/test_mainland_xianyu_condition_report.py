@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 import pytest
 import src.xianyu_condition_report as condition_report
-from src.xianyu_condition_report import FUNCTION_VALUES, GRADE_VALUES, ConditionStore, disclosure_text, generate_report_pdf, generate_batch_reports_zip, normalize_row
+from src.xianyu_condition_report import FUNCTION_VALUES, GRADE_VALUES, ConditionStore, disclosure_text, filter_condition_rows, export_rows_csv, generate_report_pdf, generate_batch_reports_zip, normalize_row
 
 
 def sample(**overrides):
@@ -60,6 +60,51 @@ def test_csv_export_is_formula_safe_and_round_trips(tmp_path):
     raw=csv_path.read_text(encoding="utf-8-sig"); assert "'=HYPERLINK" in raw
     imported=ConditionStore(tmp_path/"imported.json"); assert imported.import_csv(csv_path)==1
     assert imported.rows[0]["瑕疵说明"]=='=HYPERLINK("https://bad.invalid")'
+
+
+def test_filter_condition_rows_combines_grade_result_and_inclusive_date_range():
+    rows = [
+        sample(记录编号="QC-001", 成色等级="95新", 功能检测结论="全部通过", 检测日期="2026-11-28"),
+        sample(记录编号="QC-002", 商品编号="XY-002", 成色等级="99新", 功能检测结论="部分异常", 检测日期="2026-11-29"),
+        sample(记录编号="QC-003", 商品编号="XY-003", 成色等级="95新", 功能检测结论="未完成检测", 检测日期="2026-11-30"),
+    ]
+    result = filter_condition_rows(
+        rows,
+        grade="95新",
+        function_result="全部通过",
+        date_from="2026-11-28",
+        date_to="2026-11-28",
+    )
+    assert [row["记录编号"] for row in result] == ["QC-001"]
+    assert [row["记录编号"] for row in filter_condition_rows(rows)] == ["QC-001", "QC-002", "QC-003"]
+
+
+def test_filter_condition_rows_rejects_invalid_filters_and_reversed_dates():
+    rows = [sample(记录编号="QC-001")]
+    with pytest.raises(ValueError, match="成色筛选值无效"):
+        filter_condition_rows(rows, grade="100新")
+    with pytest.raises(ValueError, match="功能检测筛选值无效"):
+        filter_condition_rows(rows, function_result="已鉴定")
+    with pytest.raises(ValueError, match="起始日期"):
+        filter_condition_rows(rows, date_from="2026/11/28")
+    with pytest.raises(ValueError, match="起始日期不能晚于结束日期"):
+        filter_condition_rows(rows, date_from="2026-11-29", date_to="2026-11-28")
+
+
+def test_filtered_csv_export_contains_only_selected_rows_and_round_trips_formula_safe(tmp_path):
+    rows = [
+        normalize_row(sample(记录编号="QC-001", 瑕疵说明='=HYPERLINK("https://bad.invalid")')),
+        normalize_row(sample(记录编号="QC-002", 商品编号="XY-002", 成色等级="99新")),
+    ]
+    filtered = filter_condition_rows(rows, grade="95新")
+    target = tmp_path / "filtered.csv"
+    assert export_rows_csv(filtered, target) == 1
+    raw = target.read_text(encoding="utf-8-sig")
+    assert "QC-001" in raw and "QC-002" not in raw
+    assert "'=HYPERLINK" in raw
+    imported = ConditionStore(tmp_path / "imported.json")
+    assert imported.import_csv(target) == 1
+    assert imported.rows[0]["瑕疵说明"] == '=HYPERLINK("https://bad.invalid")'
 
 
 def test_import_accepts_gb18030_and_generates_stable_ids(tmp_path):

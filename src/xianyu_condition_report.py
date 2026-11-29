@@ -243,6 +243,45 @@ def generate_batch_reports_zip(rows, path: Path) -> Path:
         raise
 
 
+def filter_condition_rows(rows, *, grade="", function_result="", date_from="", date_to="") -> list[dict]:
+    """Return normalized condition records matching the selected grade, result and inclusive date range."""
+    grade = "" if str(grade or "").strip() in ("", "全部成色", "全部") else str(grade).strip()
+    function_result = "" if str(function_result or "").strip() in ("", "全部结论", "全部") else str(function_result).strip()
+    if grade and grade not in GRADE_VALUES:
+        raise ValueError("成色筛选值无效")
+    if function_result and function_result not in FUNCTION_VALUES:
+        raise ValueError("功能检测筛选值无效")
+    date_from = _date_value(date_from, "起始日期")
+    date_to = _date_value(date_to, "结束日期")
+    if date_from and date_to and date_from > date_to:
+        raise ValueError("起始日期不能晚于结束日期")
+    result = []
+    for raw in rows:
+        row = normalize_row(raw)
+        if grade and row["成色等级"] != grade:
+            continue
+        if function_result and row["功能检测结论"] != function_result:
+            continue
+        if date_from and row["检测日期"] < date_from:
+            continue
+        if date_to and row["检测日期"] > date_to:
+            continue
+        result.append(row)
+    return result
+
+
+def export_rows_csv(rows, path: Path) -> int:
+    """Atomically export only the supplied rows using the same safe round-trip CSV format."""
+    items = [normalize_row(row) for row in rows]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=FIELDS, extrasaction="ignore")
+    writer.writeheader()
+    for row in items:
+        writer.writerow({field: _safe_text(row.get(field, "")) for field in FIELDS})
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+    return len(items)
+
+
 class ConditionStore:
     def __init__(self, path: Path):
         self.path = Path(path); self.rows = self._load()
@@ -320,9 +359,7 @@ class ConditionStore:
         if imported: self._commit(self.rows+imported)
         return len(imported)
     def export_csv(self, path: Path) -> int:
-        buffer=io.StringIO(newline=""); writer=csv.DictWriter(buffer,fieldnames=FIELDS,extrasaction="ignore"); writer.writeheader()
-        for row in self.rows: writer.writerow({field:_safe_text(row.get(field,"")) for field in FIELDS})
-        _atomic_write(Path(path),buffer.getvalue().encode("utf-8-sig")); return len(self.rows)
+        return export_rows_csv(self.rows, path)
     def backup(self, path: Path) -> None:
         data={"version":1,"items":self.rows}; payload={**data,"sha256":hashlib.sha256(_canonical(data)).hexdigest()}
         _atomic_write(Path(path),_canonical(payload))

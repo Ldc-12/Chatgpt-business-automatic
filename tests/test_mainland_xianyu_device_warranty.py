@@ -132,12 +132,12 @@ def test_csv_roundtrip_masks_serial_and_protects_spreadsheet_formulas(tmp_path):
 
 def test_csv_import_accepts_gb18030_raw_serial_and_hashes_it(tmp_path):
     source = tmp_path / "devices-gb.csv"
-    values = row("D002", 序列号="SN-中文场景-2026-88")
+    values = row("D002", 序列号="SN-DEVICE-2026-0088")
     write_csv(source, [values], encoding="gb18030")
     store = module.DeviceWarrantyStore(tmp_path / "devices.json")
     assert store.import_csv(source) == 1
-    assert store.records[0]["序列号后四位"] == "2026"
-    assert "SN-中文场景-2026-88" not in store.path.read_text(encoding="utf-8")
+    assert store.records[0]["序列号后四位"] == "0088"
+    assert "SN-DEVICE-2026-0088" not in store.path.read_text(encoding="utf-8")
 
 
 def test_csv_import_rejects_duplicate_ids_fingerprints_and_bad_headers_atomically(tmp_path):

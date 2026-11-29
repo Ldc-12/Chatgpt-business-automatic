@@ -123,7 +123,7 @@ def test_expense_reimbursement_product_is_in_build_matrix_and_customer_package()
     assert 'product: "费用报销管理助手"' in workflow
     assert "tests/test_mainland_expense_reimbursement.py" in workflow
     assert "MainlandExpenseReimbursement" in workflow
-    assert "44 款 Windows EXE（43 款业务工具及工具箱启动器）" in workflow
+    assert "45 款 Windows EXE（44 款业务工具及工具箱启动器）" in workflow
     assert "费用报销管理助手.json" in workflow
 
 
@@ -146,11 +146,11 @@ def test_repair_work_order_product_is_in_build_matrix_and_customer_package():
     assert 'product: "售后维修工单管理助手"' in workflow
     assert "tests/test_mainland_repair_work_orders.py" in workflow
     assert "MainlandRepairWorkOrderManager" in workflow
-    assert "44 款 Windows EXE（43 款业务工具及工具箱启动器）" in workflow
+    assert "45 款 Windows EXE（44 款业务工具及工具箱启动器）" in workflow
     assert "售后维修工单管理助手.json" in workflow
     launcher = (root / "apps" / "实用效率工具箱.py").read_text(encoding="utf-8")
     assert "MainlandRepairWorkOrderManager.exe" in launcher
-    assert "assert len(TOOLS) == 43" in launcher
+    assert "assert len(TOOLS) == 44" in launcher
 
 
 def test_mainland_windows_build_concurrency_is_scoped_per_ref():
@@ -165,11 +165,11 @@ def test_store_schedule_product_is_in_build_matrix_and_customer_package():
     assert 'product: "门店排班考勤助手"' in workflow
     assert "tests/test_mainland_store_schedule.py" in workflow
     assert "MainlandStoreScheduleAssistant" in workflow
-    assert "44 款 Windows EXE（43 款业务工具及工具箱启动器）" in workflow
+    assert "45 款 Windows EXE（44 款业务工具及工具箱启动器）" in workflow
     assert "门店排班考勤助手.json" in workflow
     launcher = (root / "apps" / "实用效率工具箱.py").read_text(encoding="utf-8")
     assert "MainlandStoreScheduleAssistant.exe" in launcher
-    assert "assert len(TOOLS) == 43" in launcher
+    assert "assert len(TOOLS) == 44" in launcher
 
 
 def test_contract_ledger_product_is_in_build_matrix_and_customer_package():
@@ -196,9 +196,9 @@ def test_construction_settlement_product_is_in_build_matrix_launcher_and_custome
     assert "MainlandConstructionSettlementAssistant" in workflow
     assert "装修工程签证与进度款管理助手.json" in workflow
     assert "MainlandConstructionSettlementAssistant.exe" in launcher
-    assert "assert len(TOOLS) == 43" in launcher
-    assert "44 款 Windows EXE（43 款业务工具及工具箱启动器）" in workflow
-    assert "43 款业务工具 + 工具箱启动器" in workflow
+    assert "assert len(TOOLS) == 44" in launcher
+    assert "45 款 Windows EXE（44 款业务工具及工具箱启动器）" in workflow
+    assert "44 款业务工具 + 工具箱启动器" in workflow
     assert len(APP_ENTRYPOINTS) == 44
 
 
@@ -216,8 +216,8 @@ def test_rental_ledger_product_is_in_build_matrix_launcher_license_and_package()
     assert "物业租金与押金管理助手" in package_description
     assert "MainlandRentalLedgerAssistant.exe" in launcher
     assert "物业租金与押金管理助手" in license_tests
-    assert "44 款 Windows EXE（43 款业务工具及工具箱启动器）" in workflow
-    assert "全部 43 款业务工具 + 工具箱启动器" in workflow
+    assert "45 款 Windows EXE（44 款业务工具及工具箱启动器）" in workflow
+    assert "全部 44 款业务工具 + 工具箱启动器" in workflow
     assert len(APP_ENTRYPOINTS) == 44
 
 
@@ -245,8 +245,8 @@ def test_every_standalone_delivery_zip_has_its_matching_chinese_manual():
         for line in workflow.splitlines()
         if line.strip().startswith("manual: ")
     ]
-    assert len(manual_names) == 44
-    assert len(set(manual_names)) == 44
+    assert len(manual_names) == 45
+    assert len(set(manual_names)) == 45
     for name in manual_names:
         assert (root / "docs" / "manuals" / name).is_file(), name
     assert "z.write('docs/manuals/${{ matrix.manual }}','说明书/${{ matrix.manual }}')" in workflow
@@ -343,8 +343,8 @@ def test_customer_zip_inspection_runs_before_artifact_upload_and_is_retained():
     customer_upload = workflow.index("name: mainland-phase1-customer-package")
     assert inspection_step < customer_upload
     assert "tools/inspect_mainland_package.py" in workflow
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
     report = "release/Phase1-Mainland-Windows-Tools.inspection.json"
     assert workflow.count(report) >= 2
     assert "tests/test_mainland_package_inspection.py" in workflow
@@ -400,8 +400,8 @@ def test_vehicle_ledger_product_is_in_build_matrix_launcher_license_and_package(
     assert "23-车辆维保与费用台账助手-用户说明书.md" in workflow
     assert "MainlandVehicleMaintenanceLedger.exe" in launcher
     assert "车辆维保与费用台账助手" in license_tests
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
 
 
 def test_store_cash_close_product_is_in_build_matrix_launcher_license_and_series():
@@ -514,8 +514,8 @@ def test_xianyu_listing_product_is_in_build_matrix_launcher_license_and_customer
     assert "MainlandXianyuListingManager.exe" in launcher
     assert "闲鱼商品发布管理助手" in license_tests
     assert '"xianyu-listing"' in series_builder
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
 
 
 def test_xianyu_listing_readme_discloses_offline_refresh_and_private_floor():
@@ -538,8 +538,8 @@ def test_xianyu_shipping_product_is_in_build_matrix_launcher_license_and_custome
     assert "MainlandXianyuShippingAssistant.exe" in launcher
     assert "闲鱼发货与物流管理助手" in license_tests
     assert '"xianyu-shipping"' in series_builder
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
 
 
 def test_xianyu_shipping_readme_discloses_manual_tracking_and_no_network():
@@ -647,8 +647,8 @@ def test_xianyu_pick_pack_product_is_in_build_matrix_launcher_license_and_series
     assert "MainlandXianyuPickPackAssistant.exe" in launcher
     assert "闲鱼订单拣货与打包清单助手" in license_tests
     assert '"xianyu-pick-pack"' in series_builder
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
 
 
 def test_xianyu_pick_pack_readme_discloses_manual_offline_scope_and_safe_import():
@@ -671,8 +671,8 @@ def test_xianyu_freight_calculator_is_in_build_matrix_launcher_license_and_serie
     assert "MainlandXianyuFreightCalculator.exe" in launcher
     assert "闲鱼运费试算与包装规格助手" in license_tests
     assert '"xianyu-freight-calc"' in series_builder
-    assert "--expected-exes 44" in workflow
-    assert "--expected-manuals 44" in workflow
+    assert "--expected-exes 45" in workflow
+    assert "--expected-manuals 45" in workflow
 
 
 def test_xianyu_freight_readme_discloses_manual_tariff_scope():
@@ -773,3 +773,19 @@ def test_xianyu_condition_report_readme_discloses_self_check_and_privacy_limits(
     assert "序列号尾号" in text
     assert "不构成专业鉴定" in text
     assert "不连接或抓取闲鱼" in text
+
+
+def test_store_waste_loss_assistant_is_in_build_matrix_launcher_license_series_and_manual():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "mainland-exe.yml").read_text(encoding="utf-8")
+    launcher = (root / "apps" / "实用效率工具箱.py").read_text(encoding="utf-8")
+    license_tests = (root / "tests" / "test_mainland_license.py").read_text(encoding="utf-8")
+    series_builder = (root / "tools" / "build_mainland_series_packages.py").read_text(encoding="utf-8")
+    assert "key: store-waste" in workflow
+    assert "apps/门店损耗报损与毛利影响分析助手.py" in workflow
+    assert "tests/test_mainland_store_waste.py" in workflow
+    assert "MainlandStoreWasteLossAssistant.exe" in launcher
+    assert "门店损耗报损与毛利影响分析助手" in license_tests
+    assert '"store-waste"' in series_builder
+    assert (root / "docs" / "manuals" / "44-门店损耗报损与毛利影响分析助手-用户说明书.md").is_file()
+    assert len(APP_ENTRYPOINTS) == 44

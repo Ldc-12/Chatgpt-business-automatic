@@ -263,3 +263,49 @@ def test_update_replaces_serial_fingerprint_when_new_serial_is_entered(tmp_path)
     updated = store.update("D001", {"序列号": "SN-DEVICE-2026-9999"})
     assert updated["序列号指纹"] != original["序列号指纹"]
     assert updated["序列号后四位"] == "9999"
+
+
+
+def test_filtered_report_csv_exports_only_matching_rows_and_redacts_serial(tmp_path):
+    store = module.DeviceWarrantyStore(tmp_path / "devices.json")
+    due = (date.today() + timedelta(days=10)).isoformat()
+    store.add(row(
+        "D001",
+        型号='=HYPERLINK("https://example.invalid","open")',
+        质保结束日=due,
+    ))
+    store.add(row(
+        "D002",
+        序列号="SN-DEVICE-2026-0002",
+        设备状态="已售出",
+        销售日期=date.today().isoformat(),
+        质保结束日=(date.today() + timedelta(days=60)).isoformat(),
+    ))
+
+    report = tmp_path / "filtered-report.csv"
+    count = store.export_report_csv(
+        report, keyword="Apple", state="在库", warranty="30天内到期"
+    )
+
+    with report.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert count == 1
+    assert len(rows) == 1
+    assert rows[0]["记录编号"] == "D001"
+    assert rows[0]["质保状态"] == "30天内到期"
+    assert rows[0]["剩余质保天数"] == "10"
+    assert rows[0]["序列号"] == ""
+    assert rows[0]["型号"].startswith("'=HYPERLINK(")
+    assert b"SN-DEVICE-2026-0001" not in report.read_bytes()
+
+
+def test_filtered_report_csv_writes_header_when_no_rows_match(tmp_path):
+    store = module.DeviceWarrantyStore(tmp_path / "devices.json")
+    store.add(row("D001"))
+    report = tmp_path / "empty-report.csv"
+
+    assert store.export_report_csv(report, warranty="已过保") == 0
+    with report.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == module.REPORT_FIELDS
+        assert list(reader) == []

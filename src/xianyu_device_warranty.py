@@ -32,6 +32,7 @@ FIELDS = [
     "闲鱼商品编号", "销售日期", "订单编号", "设备状态", "备注",
 ]
 EXPORT_FIELDS = FIELDS + ["序列号指纹", "序列号后四位"]
+REPORT_FIELDS = EXPORT_FIELDS + ["质保状态", "剩余质保天数"]
 TEXT_FIELDS = set(EXPORT_FIELDS) - {"采购成本"}
 
 
@@ -456,6 +457,23 @@ class DeviceWarrantyStore:
                 for field in EXPORT_FIELDS
             })
         atomic_write(path, output.getvalue().encode("utf-8-sig"))
+
+    def export_report_csv(self, path, keyword="", state=None, warranty=None, *, today=None):
+        """Export only the current filtered report, including derived warranty fields."""
+        self._ensure_writable()
+        rows = self.report_rows(keyword, state, warranty, today=today)
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(output, fieldnames=REPORT_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        text_fields = TEXT_FIELDS | {"质保状态"}
+        for report in rows:
+            row = {**report, "序列号": ""}
+            writer.writerow({
+                field: spreadsheet_safe(row.get(field, "")) if field in text_fields else row.get(field, "")
+                for field in REPORT_FIELDS
+            })
+        atomic_write(path, output.getvalue().encode("utf-8-sig"))
+        return len(rows)
 
     def backup(self, path):
         self._ensure_writable()

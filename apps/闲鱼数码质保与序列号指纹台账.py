@@ -67,6 +67,7 @@ class App(tk.Tk):
             ("删除选中", self.delete_record),
             ("导入 CSV", self.import_csv),
             ("导出 CSV", self.export_csv),
+            ("导出筛选报表", self.export_report_csv),
             ("备份", self.backup),
             ("恢复", self.restore),
         ):
@@ -239,6 +240,25 @@ class App(tk.Tk):
             messagebox.showinfo("导出完成", f"已导出脱敏台账：{path}", parent=self)
         except Exception as exc:
             messagebox.showerror("导出失败", str(exc), parent=self)
+
+    def export_report_csv(self):
+        path = filedialog.asksaveasfilename(
+            title="导出筛选质保报表", initialfile="数码设备质保筛选报表.csv",
+            defaultextension=".csv", filetypes=[("CSV 文件", "*.csv")],
+        )
+        if not path:
+            return
+        try:
+            state = None if self.state_var.get() == "全部" else self.state_var.get()
+            warranty = None if self.warranty_var.get() == "全部" else self.warranty_var.get()
+            count = self.store.export_report_csv(path, self.keyword_var.get(), state, warranty)
+            messagebox.showinfo(
+                "报表导出完成",
+                f"已导出 {count} 条筛选结果。报表包含质保状态和剩余天数，不是重新导入模板。",
+                parent=self,
+            )
+        except Exception as exc:
+            messagebox.showerror("报表导出失败", str(exc), parent=self)
 
     def backup(self):
         path = filedialog.asksaveasfilename(

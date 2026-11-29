@@ -88,7 +88,7 @@ def _date(value, field, *, allow_future=False, today=None):
 
 def serial_digest(value):
     raw = str(value or "")
-    normalized = re.sub(r"\\s+", "", raw).upper()
+    normalized = re.sub(r"\s+", "", raw).upper()
     if not normalized:
         return "", ""
     if len(normalized) < 4 or len(normalized) > 128 or not re.fullmatch(r"[A-Z0-9._/-]+", normalized):
@@ -173,8 +173,8 @@ def spreadsheet_safe(value):
     text = "" if value is None else str(value)
     if text.startswith("'"):
         return "'" + text
-    stripped = text.lstrip(" \\t\\r\\n")
-    if text[:1] in ("\\t", "\\r", "\\n") or stripped[:1] in ("=", "+", "-", "@"):
+    stripped = text.lstrip(" \t\r\n")
+    if text[:1] in ("\t", "\r", "\n") or stripped[:1] in ("=", "+", "-", "@"):
         return "'" + text
     return text
 
@@ -185,8 +185,8 @@ def restore_spreadsheet_text(value):
     if value.startswith("''"):
         return value[1:]
     original = value[1:]
-    stripped = original.lstrip(" \\t\\r\\n")
-    if original[:1] in ("\\t", "\\r", "\\n") or stripped[:1] in ("=", "+", "-", "@"):
+    stripped = original.lstrip(" \t\r\n")
+    if original[:1] in ("\t", "\r", "\n") or stripped[:1] in ("=", "+", "-", "@"):
         return original
     return value
 
@@ -297,7 +297,7 @@ class DeviceWarrantyStore:
         if self.read_only and not allow_recovery:
             self._ensure_writable()
         validated = self._validate_records(records)
-        data = canonical(self._payload(validated)) + b"\\n"
+        data = canonical(self._payload(validated)) + b"\n"
         if len(data) > MAX_BACKUP_BYTES:
             raise ValueError("设备台账超过 100 MiB 安全上限")
         atomic_write(self.path, data)
@@ -455,7 +455,7 @@ class DeviceWarrantyStore:
 
     def backup(self, path):
         self._ensure_writable()
-        data = canonical(self._payload(self.records)) + b"\\n"
+        data = canonical(self._payload(self.records)) + b"\n"
         if len(data) > MAX_BACKUP_BYTES:
             raise ValueError("备份文件超过 100 MiB 安全上限")
         atomic_write(path, data)

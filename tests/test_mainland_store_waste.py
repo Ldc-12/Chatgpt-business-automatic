@@ -81,6 +81,7 @@ def test_invalid_records_are_rejected(overrides, message):
 def test_csv_roundtrip_formula_protection_and_gb18030(tmp_path):
     store = module.WasteStore(tmp_path / "source.json")
     store.add(row(商品名称="=HYPERLINK('x')", 备注="  @SUM(A1:A2)"))
+    store.add(row("W002", SKU="SKU002", 备注="'@SUM(B1:B2)"))
     exported = tmp_path / "export.csv"
     store.export_csv(exported)
     raw = exported.read_bytes()
@@ -89,11 +90,14 @@ def test_csv_roundtrip_formula_protection_and_gb18030(tmp_path):
     assert "'=HYPERLINK" in text
     assert "'@SUM" in text
     assert module.spreadsheet_safe("  @SUM(A1:A2)") == "'  @SUM(A1:A2)"
+    assert module.spreadsheet_safe("'@SUM(B1:B2)") == "''@SUM(B1:B2)"
+    assert module.restore_spreadsheet_text("''@SUM(B1:B2)") == "'@SUM(B1:B2)"
 
     restored = module.WasteStore(tmp_path / "restored.json")
     assert restored.import_csv(exported) == 1
     assert restored.records[0]["商品名称"] == store.records[0]["商品名称"]
     assert restored.records[0]["备注"] == store.records[0]["备注"]
+    assert restored.records[1]["备注"] == "'@SUM(B1:B2)"
 
     gb = tmp_path / "gb.csv"
     write_csv(gb, [row("W002", 商品名称="牛奶报损")], encoding="gb18030")

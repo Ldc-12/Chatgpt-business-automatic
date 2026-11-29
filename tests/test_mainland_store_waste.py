@@ -94,7 +94,7 @@ def test_csv_roundtrip_formula_protection_and_gb18030(tmp_path):
     assert module.restore_spreadsheet_text("''@SUM(B1:B2)") == "'@SUM(B1:B2)"
 
     restored = module.WasteStore(tmp_path / "restored.json")
-    assert restored.import_csv(exported) == 1
+    assert restored.import_csv(exported) == 2
     assert restored.records[0]["商品名称"] == store.records[0]["商品名称"]
     assert restored.records[0]["备注"] == store.records[0]["备注"]
     assert restored.records[1]["备注"] == "'@SUM(B1:B2)"

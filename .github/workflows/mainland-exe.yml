@@ -291,6 +291,12 @@ jobs:
             test: tests/test_mainland_store_receiving.py
             exe: MainlandStoreReceivingDiscrepancy
             manual: 35-门店收货验收与差异处理助手-用户说明书.md
+          - key: store-waste
+            product: "门店损耗报损与毛利影响分析助手"
+            source: apps/门店损耗报损与毛利影响分析助手.py
+            test: tests/test_mainland_store_waste.py
+            exe: MainlandStoreWasteLossAssistant
+            manual: 44-门店损耗报损与毛利影响分析助手-用户说明书.md
           - key: barcode-labels
             product: "门店条码与价签批量打印助手"
             source: apps/门店条码与价签批量打印助手.py

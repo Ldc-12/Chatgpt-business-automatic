@@ -19,6 +19,7 @@ TOOLS = [
     ("门店食品安全巡检与整改闭环助手", "MainlandFoodSafetyInspectionAssistant.exe"),
     ("供应商采购比价助手", "MainlandPurchaseCompare.exe"),
     ("供应商对账与应付账龄管理助手", "MainlandSupplierAPAging.exe"),
+    ("小微企业应收账款与回款核销助手", "MainlandSmallBusinessARAging.exe"),
     ("闲鱼订单利润与售后成本核算助手", "MainlandXianyuProfitAssistant.exe"),
     ("闲鱼二手商品定价与议价助手", "MainlandXianyuUsedPricingAssistant.exe"),
     ("闲鱼商品发布管理助手", "MainlandXianyuListingManager.exe"),
@@ -65,7 +66,7 @@ def application_directory():
 
 
 def self_test():
-    assert len(TOOLS) == 45
+    assert len(TOOLS) == 46
     names = [name for name, _ in TOOLS]
     exes = [exe for _, exe in TOOLS]
     assert len(set(names)) == len(names)

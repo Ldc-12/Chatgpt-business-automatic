@@ -28,6 +28,7 @@ MAX_AMOUNT = Decimal("999999999999.99")
 INVOICE_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "开票日期", "到期日期", "金额", "业务编号", "备注"]
 RECEIPT_FIELDS = ["回款编号", "单据编号", "回款日期", "金额", "收款方式", "银行流水号", "备注"]
 AGING_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "开票日期", "到期日期", "应收金额", "已回款金额", "未回款金额", "逾期天数", "账龄区间"]
+CUSTOMER_SUMMARY_FIELDS = ["客户编号", "客户名称", "名称核对", "单据数", "未结清单据数", "应收金额", "已回款金额", "未回款金额", "逾期未回款金额", "最早未结清到期日", "最近开票日"]
 
 
 def canonical(value):
@@ -384,6 +385,64 @@ class ReceivableStore:
             "未结清单据": len(open_rows),
         }
 
+    def customer_summary_rows(self, as_of=None):
+        """Aggregate invoice balances by stable customer code at a historical cutoff."""
+        cutoff = parse_date(as_of or dt.date.today().isoformat(), "统计日期")
+        groups = {}
+        for row in self.invoice_rows(cutoff.isoformat(), include_paid=True):
+            code = row["客户编号"]
+            item = groups.setdefault(code, {
+                "names": set(),
+                "单据数": 0,
+                "未结清单据数": 0,
+                "应收金额": Decimal("0"),
+                "已回款金额": Decimal("0"),
+                "未回款金额": Decimal("0"),
+                "逾期未回款金额": Decimal("0"),
+                "最早未结清到期日": "",
+                "最近开票日": "",
+            })
+            item["names"].add(row["客户名称"])
+            item["单据数"] += 1
+            amount = Decimal(row["应收金额"])
+            paid = Decimal(row["已回款金额"])
+            outstanding = Decimal(row["未回款金额"])
+            item["应收金额"] += amount
+            item["已回款金额"] += paid
+            item["未回款金额"] += outstanding
+            if outstanding > 0:
+                item["未结清单据数"] += 1
+                due_date = row["到期日期"]
+                if not item["最早未结清到期日"] or due_date < item["最早未结清到期日"]:
+                    item["最早未结清到期日"] = due_date
+                if int(row["逾期天数"]) > 0:
+                    item["逾期未回款金额"] += outstanding
+            if row["开票日期"] > item["最近开票日"]:
+                item["最近开票日"] = row["开票日期"]
+
+        rows = []
+        for code, item in groups.items():
+            names = sorted(item["names"])
+            rows.append({
+                "客户编号": code,
+                "客户名称": " / ".join(names),
+                "名称核对": "存在多个名称，请核对" if len(names) > 1 else "一致",
+                "单据数": str(item["单据数"]),
+                "未结清单据数": str(item["未结清单据数"]),
+                "应收金额": format(item["应收金额"].quantize(CENT), "f"),
+                "已回款金额": format(item["已回款金额"].quantize(CENT), "f"),
+                "未回款金额": format(item["未回款金额"].quantize(CENT), "f"),
+                "逾期未回款金额": format(item["逾期未回款金额"].quantize(CENT), "f"),
+                "最早未结清到期日": item["最早未结清到期日"],
+                "最近开票日": item["最近开票日"],
+            })
+        rows.sort(key=lambda row: (
+            -Decimal(row["逾期未回款金额"]),
+            -Decimal(row["未回款金额"]),
+            row["客户编号"],
+        ))
+        return rows
+
     def export_invoices_csv(self, path):
         write_csv(path, INVOICE_FIELDS, self.invoices)
 
@@ -392,6 +451,9 @@ class ReceivableStore:
 
     def export_aging_csv(self, path, as_of=None):
         write_csv(path, AGING_FIELDS, self.invoice_rows(as_of))
+
+    def export_customer_summary_csv(self, path, as_of=None):
+        write_csv(path, CUSTOMER_SUMMARY_FIELDS, self.customer_summary_rows(as_of))
 
     def import_invoices_csv(self, path):
         rows = read_csv_rows(path, INVOICE_FIELDS, "应收单据")
@@ -438,6 +500,7 @@ def self_test():
     assert csv_restore(csv_safe("'=1+1")) == "'=1+1"
     assert csv_restore(csv_safe("''=1+1")) == "''=1+1"
     assert INVOICE_FIELDS[0] == "单据编号" and RECEIPT_FIELDS[0] == "回款编号"
+    assert CUSTOMER_SUMMARY_FIELDS[0] == "客户编号"
     return True
 
 
@@ -459,7 +522,7 @@ class App(tk.Tk):
             ("回款记录", self.manage_receipts), ("删除未回款单", self.delete_invoice),
             ("导入应收 CSV", self.import_invoices), ("导出应收 CSV", self.export_invoices),
             ("导入回款 CSV", self.import_receipts), ("导出回款 CSV", self.export_receipts),
-            ("导出账龄报表", self.export_aging), ("备份", self.backup),
+            ("导出账龄报表", self.export_aging), ("导出客户汇总", self.export_customer_summary), ("备份", self.backup),
             ("恢复", self.restore), ("汇总", self.show_summary),
         ]
         for label, command in actions:
@@ -634,6 +697,9 @@ class App(tk.Tk):
 
     def export_aging(self):
         self._action("导出账龄报表", self.store.export_aging_csv)
+
+    def export_customer_summary(self):
+        self._action("导出客户汇总", self.store.export_customer_summary_csv)
 
     def backup(self):
         self._action("备份", self.store.backup)

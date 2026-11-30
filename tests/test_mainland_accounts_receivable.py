@@ -190,9 +190,9 @@ def test_empty_csv_is_rejected(tmp_path):
 def test_oversized_csv_is_rejected_before_reading_bytes(tmp_path, monkeypatch):
     path = tmp_path / "large.csv"
     path.write_bytes(b"x" * (MODULE.MAX_CSV_BYTES + 1))
-    def forbidden_read(_self):
-        raise AssertionError("oversized CSV must be rejected before reading")
-    monkeypatch.setattr(Path, "read_bytes", forbidden_read)
+    def forbidden_open(_self, *args, **kwargs):
+        raise AssertionError("oversized CSV must be rejected before opening")
+    monkeypatch.setattr(Path, "open", forbidden_open)
     store = MODULE.ReceivableStore(tmp_path / "ar.json")
     with pytest.raises(ValueError, match="20 MiB"):
         store.import_invoices_csv(path)

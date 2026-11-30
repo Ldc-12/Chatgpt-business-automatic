@@ -275,8 +275,8 @@ def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
     source = PATH.read_text(encoding="utf-8")
     for label in ("新增应收单", "登记回款", "回款记录", "导入应收 CSV", "导入回款 CSV", "导出账龄报表", "备份", "恢复"):
         assert label in source
-    assert "self.store.import_invoices_csv(path)" in source
-    assert "self.store.export_aging_csv(path)" in source
+    assert 'self._action("导入应收单据", self.store.import_invoices_csv)' in source
+    assert 'self._action("导出账龄报表", self.store.export_aging_csv)' in source
 
 
 def test_self_test_passes():

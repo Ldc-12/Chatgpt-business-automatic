@@ -277,7 +277,8 @@ def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
         assert label in source
     assert 'self._action("导入应收单据", self.store.import_invoices_csv)' in source
     assert 'self._action("导出账龄报表", self.store.export_aging_csv)' in source
-    assert 'self._action("导出客户汇总", self.store.export_customer_summary_csv)' in source
+    assert 'self._prompt("导出客户汇总", ["统计截止日期"],' in source
+    assert 'self.store.export_customer_summary_csv(path, cutoff)' in source
 
 
 def test_self_test_passes():
@@ -430,3 +431,51 @@ def test_customer_summary_is_empty_before_any_invoice_and_exports_headers(tmp_pa
         reader = csv.DictReader(handle)
         assert reader.fieldnames == MODULE.CUSTOMER_SUMMARY_FIELDS
         assert list(reader) == []
+
+
+def test_customer_summary_gui_export_uses_user_selected_historical_cutoff(tmp_path, monkeypatch):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    store.add_receipt(receipt(**{"金额": "200"}))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-002",
+        "回款日期": "2026-11-12",
+        "金额": "300",
+    }))
+    output = tmp_path / "customer-summary.csv"
+    app = MODULE.App.__new__(MODULE.App)
+    app.store = store
+    prompts = []
+    app._prompt = lambda title, fields, defaults: (
+        prompts.append((title, fields, defaults))
+        or {"统计截止日期": "2026-11-08"}
+    )
+    app._choose_path = lambda **kwargs: str(output)
+    app.refresh = lambda: None
+    messages = []
+    monkeypatch.setattr(MODULE.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
+
+    app.export_customer_summary()
+
+    assert prompts[0][0] == "导出客户汇总"
+    assert prompts[0][1] == ["统计截止日期"]
+    assert prompts[0][2]["统计截止日期"] == MODULE.dt.date.today().isoformat()
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["已回款金额"] == "200.00"
+    assert rows[0]["未回款金额"] == "800.00"
+    assert messages
+
+
+def test_customer_summary_gui_rejects_invalid_cutoff_before_opening_save_dialog(monkeypatch):
+    app = MODULE.App.__new__(MODULE.App)
+    app.store = None
+    app._prompt = lambda *_args: {"统计截止日期": "20261130"}
+    app._choose_path = lambda **_kwargs: pytest.fail("invalid date must be rejected before choosing an output path")
+    messages = []
+    monkeypatch.setattr(MODULE.messagebox, "showerror", lambda *args, **kwargs: messages.append(args))
+
+    app.export_customer_summary()
+
+    assert messages
+    assert "YYYY-MM-DD" in messages[0][1]

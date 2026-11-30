@@ -277,7 +277,8 @@ def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
         assert label in source
     assert 'self._action("导入应收单据", self.store.import_invoices_csv)' in source
     assert 'self._action("导出账龄报表", self.store.export_aging_csv)' in source
-    assert 'self._action("导出客户汇总", self.store.export_customer_summary_csv)' in source
+    assert 'self._prompt("导出客户汇总", ["统计截止日期"],' in source
+    assert 'self.store.export_customer_summary_csv(path, cutoff)' in source
 
 
 def test_self_test_passes():

@@ -93,7 +93,12 @@ def read_csv_rows(path, fields, label):
         raise ValueError(f"无法读取{label}：{exc}") from None
     if size > MAX_CSV_BYTES:
         raise ValueError(f"{label} CSV 超过 20 MiB 安全上限")
-    raw = target.read_bytes()
+    # Re-check the actual read length as well as stat size to close a
+    # file-growth race between the initial size check and the read.
+    with target.open("rb") as handle:
+        raw = handle.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise ValueError(f"{label} CSV 超过 20 MiB 安全上限")
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:

@@ -338,3 +338,21 @@ def test_failed_csv_export_does_not_replace_existing_file(tmp_path, monkeypatch)
     with pytest.raises(OSError, match="disk full"):
         store.export_invoices_csv(output)
     assert output.read_bytes() == b"previous complete export"
+
+
+def test_csv_import_size_guard_handles_file_growth_after_stat(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    path = tmp_path / "growing.csv"
+    path.write_bytes(b"x" * (MODULE.MAX_CSV_BYTES + 1))
+    real_stat = Path.stat
+
+    def report_small_size(target, *args, **kwargs):
+        result = real_stat(target, *args, **kwargs)
+        if target == path:
+            return SimpleNamespace(st_size=0)
+        return result
+
+    monkeypatch.setattr(Path, "stat", report_small_size)
+    with pytest.raises(ValueError, match="20 MiB"):
+        MODULE.read_csv_rows(path, MODULE.INVOICE_FIELDS, "应收单据")

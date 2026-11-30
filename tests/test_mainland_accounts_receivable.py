@@ -294,3 +294,18 @@ def test_aging_export_contains_invoice_amount_and_outstanding_amount(tmp_path):
     assert rows[0]["应收金额"] == "1000.00"
     assert rows[0]["已回款金额"] == "250.00"
     assert rows[0]["未回款金额"] == "750.00"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["'=1+1", "''=1+1", "'普通文本", "  =1+1", "\t@SUM(A1)", "+cmd", "-1"],
+)
+def test_csv_formula_guard_is_reversible_for_literal_apostrophes(value):
+    encoded = MODULE.csv_safe(value)
+    assert MODULE.csv_restore(encoded) == value
+
+
+@pytest.mark.parametrize("value", ["20261101", "2026-W44-7", "2026-11-01T00:00:00"])
+def test_parse_date_rejects_non_yyyy_mm_dd_forms(value):
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        MODULE.parse_date(value, "日期")

@@ -55,6 +55,10 @@ def decimal_value(value, field):
 
 def csv_safe(value):
     text = "" if value is None else str(value)
+    # Escape every original leading apostrophe first, so the formula guard
+    # remains reversible even when user data itself begins with an apostrophe.
+    if text.startswith("'"):
+        return "'" + text
     if text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
         return "'" + text
     return text
@@ -62,16 +66,23 @@ def csv_safe(value):
 
 def csv_restore(value):
     text = "" if value is None else str(value)
+    # Doubled apostrophes encode literal leading apostrophes; a single
+    # apostrophe before a formula marker is the legacy safety prefix.
+    if text.startswith("''"):
+        return text[1:]
     if text.startswith("'") and text[1:].lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
         return text[1:]
     return text
 
 
 def parse_date(value, field):
+    text = str(value or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        raise ValueError(f"{field}必须使用 YYYY-MM-DD 格式")
     try:
-        return dt.date.fromisoformat(str(value or "").strip())
-    except (TypeError, ValueError):
-        raise ValueError(f"{field}必须使用 YYYY-MM-DD 格式") from None
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"{field}必须使用有效的 YYYY-MM-DD 日期") from None
 
 
 def read_csv_rows(path, fields, label):
@@ -418,6 +429,8 @@ def self_test():
     assert aging_bucket(31) == "逾期31-60天"
     assert aging_bucket(91) == "逾期90天以上"
     assert csv_restore(csv_safe("=1+1")) == "=1+1"
+    assert csv_restore(csv_safe("'=1+1")) == "'=1+1"
+    assert csv_restore(csv_safe("''=1+1")) == "''=1+1"
     assert INVOICE_FIELDS[0] == "单据编号" and RECEIPT_FIELDS[0] == "回款编号"
     return True
 

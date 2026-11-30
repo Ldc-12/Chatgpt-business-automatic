@@ -699,7 +699,25 @@ class App(tk.Tk):
         self._action("导出账龄报表", self.store.export_aging_csv)
 
     def export_customer_summary(self):
-        self._action("导出客户汇总", self.store.export_customer_summary_csv)
+        values = self._prompt("导出客户汇总", ["统计截止日期"], {
+            "统计截止日期": dt.date.today().isoformat()
+        })
+        if not values:
+            return
+        try:
+            cutoff = parse_date(values.get("统计截止日期"), "统计截止日期").isoformat()
+        except Exception as exc:
+            messagebox.showerror("导出失败", str(exc), parent=self)
+            return
+        path = self._choose_path(save=True, title="导出客户汇总", extension=".csv")
+        if not path:
+            return
+        try:
+            self.store.export_customer_summary_csv(path, cutoff)
+            messagebox.showinfo("完成", "导出客户汇总成功", parent=self)
+            self.refresh()
+        except Exception as exc:
+            messagebox.showerror("操作失败", str(exc), parent=self)
 
     def backup(self):
         self._action("备份", self.store.backup)

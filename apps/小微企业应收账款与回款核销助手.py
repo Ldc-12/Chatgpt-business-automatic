@@ -123,13 +123,14 @@ def read_csv_rows(path, fields, label):
 
 
 def write_csv(path, fields, rows):
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({field: csv_safe(row.get(field, "")) for field in fields})
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({field: csv_safe(row.get(field, "")) for field in fields})
+    # Build the complete UTF-8-BOM CSV before replacing the destination. A
+    # failed export therefore leaves an existing report intact.
+    atomic_write(path, ("\\ufeff" + buffer.getvalue()).encode("utf-8"))
 
 
 def atomic_write(path, data):

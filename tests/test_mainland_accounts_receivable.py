@@ -309,3 +309,32 @@ def test_csv_formula_guard_is_reversible_for_literal_apostrophes(value):
 def test_parse_date_rejects_non_yyyy_mm_dd_forms(value):
     with pytest.raises(ValueError, match="YYYY-MM-DD"):
         MODULE.parse_date(value, "日期")
+
+
+def test_invoice_csv_roundtrip_preserves_literal_leading_apostrophes(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "one.json")
+    notes = ["'=1+1", "''=1+1", "'普通文本"]
+    for index, note in enumerate(notes, start=1):
+        store.add_invoice(invoice(**{
+            "单据编号": f"AR-{index:03d}",
+            "发票号": f"INV-{index:03d}",
+            "备注": note,
+        }))
+    output = tmp_path / "invoices.csv"
+    store.export_invoices_csv(output)
+    restored = MODULE.ReceivableStore(tmp_path / "two.json")
+    assert restored.import_invoices_csv(output) == len(notes)
+    assert [row["备注"] for row in restored.invoices] == notes
+
+
+def test_failed_csv_export_does_not_replace_existing_file(tmp_path, monkeypatch):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    output = tmp_path / "existing.csv"
+    output.write_bytes(b"previous complete export")
+    def fail_write(_path, _data):
+        raise OSError("simulated disk full")
+    monkeypatch.setattr(MODULE, "atomic_write", fail_write)
+    with pytest.raises(OSError, match="disk full"):
+        store.export_invoices_csv(output)
+    assert output.read_bytes() == b"previous complete export"

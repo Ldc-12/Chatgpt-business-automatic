@@ -341,6 +341,7 @@ class ReceivableStore:
             overdue_days = max(0, (cutoff - due).days) if outstanding > 0 else 0
             rows.append({
                 **invoice,
+                "应收金额": format(amount.quantize(CENT), "f"),
                 "已回款金额": format(paid.quantize(CENT), "f"),
                 "未回款金额": format(max(Decimal("0"), outstanding).quantize(CENT), "f"),
                 "逾期天数": str(overdue_days),

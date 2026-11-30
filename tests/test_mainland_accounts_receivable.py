@@ -281,3 +281,16 @@ def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
 
 def test_self_test_passes():
     assert MODULE.self_test() is True
+
+
+def test_aging_export_contains_invoice_amount_and_outstanding_amount(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    store.add_receipt(receipt(**{"金额": "250"}))
+    output = tmp_path / "aging.csv"
+    store.export_aging_csv(output, "2026-11-15")
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["应收金额"] == "1000.00"
+    assert rows[0]["已回款金额"] == "250.00"
+    assert rows[0]["未回款金额"] == "750.00"

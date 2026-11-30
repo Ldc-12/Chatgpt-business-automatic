@@ -130,7 +130,7 @@ def write_csv(path, fields, rows):
         writer.writerow({field: csv_safe(row.get(field, "")) for field in fields})
     # Build the complete UTF-8-BOM CSV before replacing the destination. A
     # failed export therefore leaves an existing report intact.
-    atomic_write(path, ("\\ufeff" + buffer.getvalue()).encode("utf-8"))
+    atomic_write(path, ("\ufeff" + buffer.getvalue()).encode("utf-8"))
 
 
 def atomic_write(path, data):

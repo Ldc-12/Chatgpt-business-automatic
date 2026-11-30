@@ -273,10 +273,11 @@ def test_summary_uses_receipts_available_on_the_cutoff_date(tmp_path):
 
 def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
     source = PATH.read_text(encoding="utf-8")
-    for label in ("新增应收单", "登记回款", "回款记录", "导入应收 CSV", "导入回款 CSV", "导出账龄报表", "备份", "恢复"):
+    for label in ("新增应收单", "登记回款", "回款记录", "导入应收 CSV", "导入回款 CSV", "导出账龄报表", "导出客户汇总", "备份", "恢复"):
         assert label in source
     assert 'self._action("导入应收单据", self.store.import_invoices_csv)' in source
     assert 'self._action("导出账龄报表", self.store.export_aging_csv)' in source
+    assert 'self._action("导出客户汇总", self.store.export_customer_summary_csv)' in source
 
 
 def test_self_test_passes():
@@ -356,3 +357,76 @@ def test_csv_import_size_guard_handles_file_growth_after_stat(tmp_path, monkeypa
     monkeypatch.setattr(Path, "stat", report_small_size)
     with pytest.raises(ValueError, match="20 MiB"):
         MODULE.read_csv_rows(path, MODULE.INVOICE_FIELDS, "应收单据")
+
+
+
+def test_customer_summary_aggregates_by_customer_and_respects_historical_cutoff(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-002",
+        "发票号": "INV-002",
+        "客户名称": "客户甲旧名",
+        "开票日期": "2026-11-03",
+        "到期日期": "2026-11-15",
+        "金额": "500",
+    }))
+    store.add_receipt(receipt(**{"金额": "200"}))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-002",
+        "回款日期": "2026-11-12",
+        "金额": "300",
+        "银行流水号": "BANK-002",
+    }))
+
+    historical = store.customer_summary_rows("2026-11-08")
+    assert len(historical) == 1
+    row = historical[0]
+    assert row["客户编号"] == "CUST-01"
+    assert row["客户名称"] == "客户甲 / 客户甲旧名"
+    assert row["名称核对"] == "存在多个名称，请核对"
+    assert row["单据数"] == "2"
+    assert row["未结清单据数"] == "2"
+    assert row["应收金额"] == "1500.00"
+    assert row["已回款金额"] == "200.00"
+    assert row["未回款金额"] == "1300.00"
+    assert row["逾期未回款金额"] == "0.00"
+    assert row["最早未结清到期日"] == "2026-11-10"
+    assert row["最近开票日"] == "2026-11-03"
+
+    current = store.customer_summary_rows("2026-11-20")[0]
+    assert current["已回款金额"] == "500.00"
+    assert current["未回款金额"] == "1000.00"
+    assert current["逾期未回款金额"] == "1000.00"
+
+
+def test_customer_summary_csv_is_utf8_bom_formula_safe_and_atomic(tmp_path, monkeypatch):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice(**{"客户名称": '=HYPERLINK("x","x")'}))
+    output = tmp_path / "customer-summary.csv"
+    store.export_customer_summary_csv(output, "2026-11-15")
+    raw = output.read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf")
+    assert b"'=HYPERLINK" in raw
+
+    existing = tmp_path / "existing-summary.csv"
+    existing.write_bytes(b"previous complete export")
+
+    def fail_write(_path, _data):
+        raise OSError("simulated disk full")
+
+    monkeypatch.setattr(MODULE, "atomic_write", fail_write)
+    with pytest.raises(OSError, match="disk full"):
+        store.export_customer_summary_csv(existing, "2026-11-15")
+    assert existing.read_bytes() == b"previous complete export"
+
+
+def test_customer_summary_is_empty_before_any_invoice_and_exports_headers(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    assert store.customer_summary_rows("2026-11-30") == []
+    output = tmp_path / "empty-summary.csv"
+    store.export_customer_summary_csv(output, "2026-11-30")
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == MODULE.CUSTOMER_SUMMARY_FIELDS
+        assert list(reader) == []

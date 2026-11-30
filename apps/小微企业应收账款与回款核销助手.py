@@ -228,9 +228,9 @@ def invoice_key(row):
     return row["客户编号"], row["发票号"]
 
 
-def aging_bucket(days_overdue):
+def aging_bucket(days_overdue, *, due_today=False):
     if days_overdue <= 0:
-        return "未到期"
+        return "今日到期" if due_today else "未到期"
     if days_overdue <= 30:
         return "逾期1-30天"
     if days_overdue <= 60:
@@ -363,7 +363,7 @@ class ReceivableStore:
                 "已回款金额": format(paid.quantize(CENT), "f"),
                 "未回款金额": format(max(Decimal("0"), outstanding).quantize(CENT), "f"),
                 "逾期天数": str(overdue_days),
-                "账龄区间": "已结清" if outstanding <= 0 else aging_bucket(overdue_days),
+                "账龄区间": "已结清" if outstanding <= 0 else aging_bucket(overdue_days, due_today=(due == cutoff)),
             })
         rows.sort(key=lambda row: (row["到期日期"], row["客户编号"], row["发票号"]))
         return rows
@@ -493,6 +493,7 @@ def self_test():
     assert decimal_value("1,200.555", "金额") == "1200.56"
     assert decimal_value("￥2,000", "金额") == "2000.00"
     assert aging_bucket(0) == "未到期"
+    assert aging_bucket(0, due_today=True) == "今日到期"
     assert aging_bucket(30) == "逾期1-30天"
     assert aging_bucket(31) == "逾期31-60天"
     assert aging_bucket(91) == "逾期90天以上"
@@ -537,7 +538,7 @@ class App(tk.Tk):
         search.bind("<KeyRelease>", lambda _event: self.refresh())
         ttk.Label(filters, text="状态").pack(side="left", padx=(12, 3))
         self.filter_var = tk.StringVar(value="全部")
-        ttk.Combobox(filters, textvariable=self.filter_var, values=["全部", "未到期", "逾期", "已结清"], state="readonly", width=12).pack(side="left")
+        ttk.Combobox(filters, textvariable=self.filter_var, values=["全部", "未到期", "今日到期", "逾期", "已结清"], state="readonly", width=12).pack(side="left")
         self.filter_var.trace_add("write", lambda *_args: self.refresh())
 
         frame = ttk.Frame(self)
@@ -564,6 +565,8 @@ class App(tk.Tk):
         shown = 0
         for row in rows:
             if query and query not in " ".join(str(value) for value in row.values()).lower():
+                continue
+            if selected_filter == "今日到期" and row["账龄区间"] != "今日到期":
                 continue
             if selected_filter == "逾期" and int(row["逾期天数"]) <= 0:
                 continue

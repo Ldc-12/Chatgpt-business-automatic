@@ -600,7 +600,7 @@ def test_collection_followup_csv_is_formula_safe_and_exports_headers_when_empty(
     output = tmp_path / "followup.csv"
     store.export_collection_followup_csv(output, "2026-11-20")
     raw = output.read_bytes()
-    assert raw.startswith(b"\\xef\\xbb\\xbf")
+    assert raw.startswith(b"\xef\xbb\xbf")
     assert b"'=HYPERLINK" in raw
 
 

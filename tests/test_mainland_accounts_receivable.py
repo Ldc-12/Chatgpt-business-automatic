@@ -281,6 +281,42 @@ def test_gui_exposes_invoice_receipt_aging_csv_and_backup_actions():
     assert 'self.store.export_customer_summary_csv(path, cutoff)' in source
 
 
+def test_due_today_is_distinguished_from_future_due_and_overdue(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice(**{"到期日期": "2026-11-10"}))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-002",
+        "发票号": "INV-002",
+        "到期日期": "2026-11-11",
+    }))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-003",
+        "发票号": "INV-003",
+        "到期日期": "2026-11-09",
+    }))
+
+    rows = {row["单据编号"]: row for row in store.invoice_rows("2026-11-10", include_paid=True)}
+    assert rows["AR-001"]["逾期天数"] == "0"
+    assert rows["AR-001"]["账龄区间"] == "今日到期"
+    assert rows["AR-002"]["账龄区间"] == "未到期"
+    assert rows["AR-003"]["逾期天数"] == "1"
+    assert rows["AR-003"]["账龄区间"] == "逾期1-30天"
+
+
+def test_fully_paid_invoice_due_today_remains_settled(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice(**{"到期日期": "2026-11-10"}))
+    store.add_receipt(receipt(**{"金额": "1000", "回款日期": "2026-11-10"}))
+    row = store.invoice_rows("2026-11-10", include_paid=True)[0]
+    assert row["账龄区间"] == "已结清"
+
+
+def test_gui_exposes_a_separate_due_today_filter():
+    source = PATH.read_text(encoding="utf-8")
+    assert 'values=["全部", "未到期", "今日到期", "逾期", "已结清"]' in source
+    assert 'if selected_filter == "今日到期" and row["账龄区间"] != "今日到期":' in source
+
+
 def test_self_test_passes():
     assert MODULE.self_test() is True
 

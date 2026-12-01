@@ -534,3 +534,126 @@ def test_customer_summary_gui_rejects_invalid_cutoff_before_opening_save_dialog(
 
     assert messages
     assert "YYYY-MM-DD" in messages[0][1]
+
+
+# Collection follow-up worklist regression coverage.
+def test_collection_followup_worklist_uses_cutoff_and_excludes_settled_invoices(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-002", "发票号": "INV-002", "开票日期": "2026-09-01",
+        "到期日期": "2026-10-01", "金额": "1200",
+    }))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-003", "发票号": "INV-003", "开票日期": "2026-07-01",
+        "到期日期": "2026-08-01", "金额": "900",
+    }))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-004", "发票号": "INV-004", "到期日期": "2026-11-20",
+    }))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-005", "发票号": "INV-005", "到期日期": "2026-11-21",
+    }))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-006", "发票号": "INV-006", "开票日期": "2026-09-01",
+        "到期日期": "2026-10-01",
+    }))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-006", "单据编号": "AR-006", "回款日期": "2026-11-20", "金额": "1000",
+    }))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-001-LATE", "单据编号": "AR-001", "回款日期": "2026-11-22", "金额": "500",
+    }))
+
+    rows = store.collection_followup_rows("2026-11-20")
+    assert [row["单据编号"] for row in rows] == ["AR-003", "AR-002", "AR-001", "AR-004", "AR-005"]
+    by_id = {row["单据编号"]: row for row in rows}
+    assert by_id["AR-001"]["已回款金额"] == "0.00"  # later receipt is outside the cutoff
+    assert by_id["AR-001"]["未回款金额"] == "1000.00"
+    assert by_id["AR-003"]["跟进级别"] == "升级复核"
+    assert by_id["AR-002"]["跟进级别"] == "重点"
+    assert by_id["AR-004"]["跟进级别"] == "当日跟进"
+    assert by_id["AR-005"]["跟进级别"] == "提醒"
+    assert "AR-006" not in by_id  # fully settled at the cutoff
+
+
+def test_collection_followup_sort_uses_outstanding_amount_within_same_level(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice(**{"金额": "1000"}))
+    store.add_invoice(invoice(**{
+        "单据编号": "AR-002", "发票号": "INV-002", "金额": "1500",
+    }))
+    rows = store.collection_followup_rows("2026-11-20")
+    assert [row["单据编号"] for row in rows] == ["AR-002", "AR-001"]
+
+
+def test_collection_followup_csv_is_formula_safe_and_exports_headers_when_empty(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    empty = tmp_path / "empty-followup.csv"
+    store.export_collection_followup_csv(empty, "2026-11-20")
+    with empty.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == MODULE.FOLLOWUP_FIELDS
+        assert list(reader) == []
+
+    store.add_invoice(invoice(**{"客户名称": '=HYPERLINK("x","x")'}))
+    output = tmp_path / "followup.csv"
+    store.export_collection_followup_csv(output, "2026-11-20")
+    raw = output.read_bytes()
+    assert raw.startswith(b"\\xef\\xbb\\xbf")
+    assert b"'=HYPERLINK" in raw
+
+
+def test_collection_followup_export_failure_keeps_previous_file(tmp_path, monkeypatch):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    output = tmp_path / "followup.csv"
+    output.write_bytes(b"previous complete export")
+
+    def fail_write(_path, _data):
+        raise OSError("simulated disk full")
+
+    monkeypatch.setattr(MODULE, "atomic_write", fail_write)
+    with pytest.raises(OSError, match="disk full"):
+        store.export_collection_followup_csv(output, "2026-11-20")
+    assert output.read_bytes() == b"previous complete export"
+
+
+def test_collection_followup_gui_uses_selected_cutoff(tmp_path, monkeypatch):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    store.add_invoice(invoice())
+    output = tmp_path / "followup.csv"
+    app = MODULE.App.__new__(MODULE.App)
+    app.store = store
+    prompts = []
+    app._prompt = lambda title, fields, defaults: (
+        prompts.append((title, fields, defaults)) or {"统计截止日期": "2026-11-08"}
+    )
+    app._choose_path = lambda **kwargs: str(output)
+    app.refresh = lambda: None
+    messages = []
+    monkeypatch.setattr(MODULE.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
+
+    app.export_collection_followup()
+
+    assert prompts[0][0] == "导出催收跟进清单"
+    assert prompts[0][1] == ["统计截止日期"]
+    assert prompts[0][2]["统计截止日期"] == MODULE.dt.date.today().isoformat()
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["跟进级别"] == "提醒"
+    assert messages
+
+
+def test_collection_followup_gui_rejects_invalid_cutoff_before_save_dialog(monkeypatch):
+    app = MODULE.App.__new__(MODULE.App)
+    app.store = None
+    app._prompt = lambda *_args: {"统计截止日期": "20261201"}
+    app._choose_path = lambda **_kwargs: pytest.fail("invalid date must be rejected before choosing an output path")
+    messages = []
+    monkeypatch.setattr(MODULE.messagebox, "showerror", lambda *args, **kwargs: messages.append(args))
+
+    app.export_collection_followup()
+
+    assert messages
+    assert "YYYY-MM-DD" in messages[0][1]

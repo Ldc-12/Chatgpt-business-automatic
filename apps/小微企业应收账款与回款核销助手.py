@@ -29,6 +29,7 @@ INVOICE_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "
 RECEIPT_FIELDS = ["回款编号", "单据编号", "回款日期", "金额", "收款方式", "银行流水号", "备注"]
 AGING_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "开票日期", "到期日期", "应收金额", "已回款金额", "未回款金额", "逾期天数", "账龄区间"]
 CUSTOMER_SUMMARY_FIELDS = ["客户编号", "客户名称", "名称核对", "单据数", "未结清单据数", "应收金额", "已回款金额", "未回款金额", "逾期未回款金额", "最早未结清到期日", "最近开票日"]
+FOLLOWUP_FIELDS = ["跟进级别", "建议跟进动作", "客户编号", "客户名称", "单据编号", "发票号", "业务编号", "开票日期", "到期日期", "逾期天数", "账龄区间", "应收金额", "已回款金额", "未回款金额"]
 AGING_FILTERS = ["全部", "未到期", "今日到期", "逾期", "逾期1-30天", "逾期31-60天", "逾期61-90天", "逾期90天以上", "已结清"]
 
 
@@ -249,6 +250,21 @@ def matches_aging_filter(row, selected_filter):
     return row["账龄区间"] == selected_filter
 
 
+def follow_up_guidance(row):
+    """Return a transparent, non-legal collection reminder for one open invoice."""
+    bucket = str(row.get("账龄区间", ""))
+    plans = {
+        "未到期": ("提醒", "到期前核对付款安排"),
+        "今日到期": ("当日跟进", "核对是否到账并提醒客户"),
+        "逾期1-30天": ("常规", "首次跟进，确认预计付款日期"),
+        "逾期31-60天": ("重点", "再次跟进，记录付款计划与未付原因"),
+        "逾期61-90天": ("高优先级", "重点跟进，复核合同、交付与争议凭证"),
+        "逾期90天以上": ("升级复核", "升级负责人复核，评估后续处理路径"),
+        "已结清": ("无需跟进", "已结清，无需催收"),
+    }
+    return plans.get(bucket, ("待核对", "先核对账龄数据与应收单据"))
+
+
 class ReceivableStore:
     def __init__(self, path):
         self.path = Path(path)
@@ -452,6 +468,27 @@ class ReceivableStore:
         ))
         return rows
 
+    def collection_followup_rows(self, as_of=None):
+        """Build a cutoff-aware, deterministic worklist of invoices still outstanding."""
+        rows = []
+        for invoice in self.invoice_rows(as_of):
+            level, action = follow_up_guidance(invoice)
+            rows.append({
+                "跟进级别": level,
+                "建议跟进动作": action,
+                **{field: invoice.get(field, "") for field in FOLLOWUP_FIELDS[2:]},
+            })
+        priority = {"升级复核": 0, "高优先级": 1, "重点": 2, "常规": 3, "当日跟进": 4, "提醒": 5}
+        rows.sort(key=lambda row: (
+            priority.get(row["跟进级别"], 6),
+            -Decimal(row["未回款金额"]),
+            -int(row["逾期天数"]),
+            row["到期日期"],
+            row["客户编号"],
+            row["发票号"],
+        ))
+        return rows
+
     def export_invoices_csv(self, path):
         write_csv(path, INVOICE_FIELDS, self.invoices)
 
@@ -463,6 +500,9 @@ class ReceivableStore:
 
     def export_customer_summary_csv(self, path, as_of=None):
         write_csv(path, CUSTOMER_SUMMARY_FIELDS, self.customer_summary_rows(as_of))
+
+    def export_collection_followup_csv(self, path, as_of=None):
+        write_csv(path, FOLLOWUP_FIELDS, self.collection_followup_rows(as_of))
 
     def import_invoices_csv(self, path):
         rows = read_csv_rows(path, INVOICE_FIELDS, "应收单据")
@@ -511,6 +551,8 @@ def self_test():
     assert csv_restore(csv_safe("''=1+1")) == "''=1+1"
     assert INVOICE_FIELDS[0] == "单据编号" and RECEIPT_FIELDS[0] == "回款编号"
     assert CUSTOMER_SUMMARY_FIELDS[0] == "客户编号"
+    assert FOLLOWUP_FIELDS[0] == "跟进级别"
+    assert follow_up_guidance({"账龄区间": "逾期90天以上"})[0] == "升级复核"
     return True
 
 
@@ -532,7 +574,8 @@ class App(tk.Tk):
             ("回款记录", self.manage_receipts), ("删除未回款单", self.delete_invoice),
             ("导入应收 CSV", self.import_invoices), ("导出应收 CSV", self.export_invoices),
             ("导入回款 CSV", self.import_receipts), ("导出回款 CSV", self.export_receipts),
-            ("导出账龄报表", self.export_aging), ("导出客户汇总", self.export_customer_summary), ("备份", self.backup),
+            ("导出账龄报表", self.export_aging), ("导出客户汇总", self.export_customer_summary),
+            ("导出催收跟进清单", self.export_collection_followup), ("备份", self.backup),
             ("恢复", self.restore), ("汇总", self.show_summary),
         ]
         for label, command in actions:
@@ -721,6 +764,27 @@ class App(tk.Tk):
         try:
             self.store.export_customer_summary_csv(path, cutoff)
             messagebox.showinfo("完成", "导出客户汇总成功", parent=self)
+            self.refresh()
+        except Exception as exc:
+            messagebox.showerror("操作失败", str(exc), parent=self)
+
+    def export_collection_followup(self):
+        values = self._prompt("导出催收跟进清单", ["统计截止日期"], {
+            "统计截止日期": dt.date.today().isoformat()
+        })
+        if not values:
+            return
+        try:
+            cutoff = parse_date(values.get("统计截止日期"), "统计截止日期").isoformat()
+        except Exception as exc:
+            messagebox.showerror("导出失败", str(exc), parent=self)
+            return
+        path = self._choose_path(save=True, title="导出催收跟进清单", extension=".csv")
+        if not path:
+            return
+        try:
+            self.store.export_collection_followup_csv(path, cutoff)
+            messagebox.showinfo("完成", "导出催收跟进清单成功", parent=self)
             self.refresh()
         except Exception as exc:
             messagebox.showerror("操作失败", str(exc), parent=self)

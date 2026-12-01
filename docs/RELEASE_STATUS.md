@@ -1,3 +1,60 @@
+# Latest checkpoint — 2026-12-01 (PR #169 merged; Main Windows #658, ABE #597 and Windows EXE Build #366 verified)
+
+> This is the newest release checkpoint. Older sections remain historical records and must not be used as substitutes for this package.
+
+## Repository and merged product change
+
+- Product-code main HEAD: `c6dfa62c01d5a1e237abf82deba48e8b8de4e45c`.
+- PR [#169 — Add cutoff-aware receivables collection follow-up worklist](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/169) was squash-merged as the product-code commit above. PR head before merge: `55905c85bb18a503bcdc7bc5f98bc8b40b9063b3`. Open PRs immediately after merge: **0**.
+- The offline Small Business Accounts Receivable & Reconciliation Assistant now exports a cutoff-aware collection follow-up CSV. Open invoices receive transparent, deterministic reminder levels/actions from their aging bucket; rows sort by level, outstanding amount, overdue days, due date and customer code. Fully settled invoices are excluded; receipts after the selected cutoff do not reduce the historical balance. CSV export keeps UTF-8 BOM, formula-safe text escaping and atomic replacement.
+- The feature adds no JSON schema, invoice/receipt import format, backup format, product ID, production public key, seller private key, or external-service dependency change. The manual explains that suggested actions are internal reminders only, not legal advice, and the tool does not contact customers.
+- PR candidate Mainland Windows run [#657](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46563713949): **48/48 jobs succeeded** before merge; receivables job `142357320961` reported **189 tests passed**, source self-test and frozen EXE self-test succeeded. Candidate single-product artifact: [15447830167](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46563713949/artifacts/15447830167).
+
+## Main Mainland Windows release #658
+
+- Main run [#658](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428): **48/48 jobs succeeded**, no failed jobs, on product-code commit `c6dfa62c01d5a1e237abf82deba48e8b8de4e45c`.
+- Receivables assistant job `142359921177`: **189 tests passed in 2.73s**; source self-test succeeded; PyInstaller standard EXE build succeeded; frozen EXE self-test `FROZEN_EXE_SELF_TEST_OK`, process exit code 0.
+- Single-product artifact [15446268795](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446268795): 29,606,235 bytes; outer ZIP SHA256 `42463b26ad6ee7a7c8116d97dcffc1b4d3921e9113c8aab380ce10665dbf6dc0`; outer and nested ZIP CRC passed. Nested delivery ZIP: 14,797,244 bytes, SHA256 `d5b05e6a573451fc8f915de7dbf30431680ee32ab000d441ab26719e59d7e952`. EXE: 15,079,736 bytes, SHA256 `5f800e0850672555755621e79232aae9e636497627d8e539f96ecec021126c9f`. Chinese manual: 7,398 bytes, SHA256 `b6edb56f79e6232b4fce9efdd3cc9747c2bb882ba3c0d9182f2fb8a9a86fccb7`.
+- Package job `142361229402` logged `MAINLAND_PACKAGE_INSPECTION_OK`, CRC passed, `POST_UPLOAD_PACKAGE_REDOWNLOAD_OK`, `MAINLAND_PACKAGE_CHUNKING_OK` (37 parts; 774,729,070 bytes; SHA256 match) and `MAINLAND_PACKAGE_CHUNK_GROUPING_OK` (8 groups). The uploaded customer artifact was re-downloaded by the workflow and compared byte-for-byte with the inspected ZIP.
+
+## Latest mainland-phase1-customer-package — independently downloaded and verified
+
+- Customer package artifact [15447058943](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15447058943): 774,948,996 bytes (GitHub artifact archive; direct connector download exceeds its 512 MB limit, so the inner ZIP was reconstructed from the bounded parts below). Artifact archive digest: `sha256:75e59f73e4666b8a201a9ebb77a64a2d635767ffb9f4bb022620986e43ea45eb`.
+- Manifest artifact [15447143817](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15447143817): 5,093 bytes; artifact digest `sha256:64fc9a4fe065f3108d305f369c053e0065129c943a6be6efcb11c6261664eef8`.
+- Eight group artifacts were independently downloaded: 01 [15447289011](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15447289011), 02 [15446714806](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446714806), 03 [15446754505](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446754505), 04 [15446829376](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446829376), 05 [15446883318](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446883318), 06 [15447766899](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15447766899), 07 [15446474189](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15446474189), 08 [15447791762](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491428/artifacts/15447791762). All 8 group ZIP CRC checks passed; all **37** extracted parts matched manifest byte counts and SHA256 values.
+- Reassembled inner ZIP: **774,729,070 bytes**, SHA256 `631e2d43857b0cc01f3fed04ba1ecc6f43f5de8ab82a2bf03d581ea240dcc660`; ZIP CRC passed; 100 entries, 98 files and 2 directories; **47 EXE files and 47 product manuals**. The archive contains 50 Markdown files in total when the three catalog/README Markdown documents are also counted.
+- All archive entries have timestamp `2026-12-01 02:57:46 UTC` (`2026-12-01 10:57:46 Asia/Shanghai`).
+- The package README states local Windows operation without ChatGPT, VPN or external AI. The manual index, bundle catalog and package descriptions exist. The updated receivables manual includes the new collection follow-up export and cutoff rules.
+- Bundle catalog: A Office Efficiency 5 / ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F full bundle 46 business apps + launcher / ¥39.9. These remain suggested prices, not verified transaction prices.
+
+## Autonomous Business Engine #597
+
+- Run [#597](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491375): build/deploy **2/2 succeeded** on commit `c6dfa62c01d5a1e237abf82deba48e8b8de4e45c`.
+- Build job `142359918087`: **1,170 tests passed in 15.07s**; business, product and Xianyu factories completed; 12 products and 12 Xianyu catalog entries generated. Market source status was `fallback: HTTPError` with `HTTP Error 502: Bad Gateway`; the engine used its built-in fallback data. This is a non-blocking market-data freshness limitation, not a Windows product build failure.
+- Pages artifact [15446583307](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491375/artifacts/15446583307): 46,371 bytes, SHA256 `628a0febfac0afec955c72a7528c78e081ae5e4b41521e25486dbb181f7659f9`; ZIP CRC passed. Internal TAR: 307,200 bytes, SHA256 `41a9326c1dd1057ea0c1df58a2135ead9cef29092f754c6d9c0a67696c255b0c`, 198 entries (17 `product.json`, 12 `listing.txt`, 152 files). Deploy job `142360130129` succeeded.
+
+## General Windows EXE Build #366
+
+- Run [#366](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491366): **2/2 succeeded**.
+- Artifact [15447652728](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46564491366/artifacts/15447652728): 11,126,452 bytes; artifact digest `sha256:4b6b6e85b677d6c6e327ae94eaeb74811ce3f5500d29472134a3ee7a4549ee28`.
+
+## Failure-log review
+
+- Earlier Mainland Windows #629 failed in package-catalog tests: the manual index omitted the newest device-warranty manual and the finance series count assertions still expected 15 after the catalog had 16. The stale manual index and series counts were corrected in subsequent package/catalog updates; main #656 and current main #658 both passed 48/48, and current #658 package inspection/re-download passed.
+- Earlier ABE #580 failed during test collection because `tests/test_mainland_store_waste.py` imported `src.store_waste` before that module existed on that commit. The module is present on current main, and ABE #596 and #597 passed their full test suites.
+- Current main #658, ABE #597 and Windows EXE Build #366 have no failed jobs.
+
+## Remaining release blockers — pending final acceptance
+
+- `src/license.py` embedded Ed25519 public-key DER SHA256: `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem` DER SHA256: `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- The mismatch remains unresolved. No seller private key was accessed, uploaded, guessed, generated, replaced or rotated.
+- The seller must use the original private key on a trusted Windows PC to export only its public PEM or SHA256 fingerprint with `tools/export_license_public_key.py`; do not send the private key. If the original key is unavailable locally, recover its existing secure backup rather than creating a replacement.
+- Real Windows GUI/use-flow acceptance, seller-key match, license issue/activation, close/restart re-verification remain incomplete. Frozen EXE self-test is not a substitute for interactive GUI acceptance.
+- **Release status: PENDING FINAL ACCEPTANCE.** The current main package is technically built and independently verified, but it must not be represented as fully sale-ready or listed as a fully accepted product set until the seller-key and real Windows activation gates pass.
+
+---
+
 # Latest checkpoint — 2026-11-30 (PR #166 merged; Main Windows #652, ABE #593 and Windows EXE #360 verified)
 
 > This is the newest release checkpoint. Older sections remain historical records and must not be used as substitutes for this package.

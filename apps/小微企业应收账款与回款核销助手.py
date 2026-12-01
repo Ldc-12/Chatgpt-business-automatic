@@ -29,6 +29,7 @@ INVOICE_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "
 RECEIPT_FIELDS = ["回款编号", "单据编号", "回款日期", "金额", "收款方式", "银行流水号", "备注"]
 AGING_FIELDS = ["单据编号", "客户编号", "客户名称", "发票号", "开票日期", "到期日期", "应收金额", "已回款金额", "未回款金额", "逾期天数", "账龄区间"]
 CUSTOMER_SUMMARY_FIELDS = ["客户编号", "客户名称", "名称核对", "单据数", "未结清单据数", "应收金额", "已回款金额", "未回款金额", "逾期未回款金额", "最早未结清到期日", "最近开票日"]
+AGING_FILTERS = ["全部", "未到期", "今日到期", "逾期", "逾期1-30天", "逾期31-60天", "逾期61-90天", "逾期90天以上", "已结清"]
 
 
 def canonical(value):
@@ -238,6 +239,14 @@ def aging_bucket(days_overdue, *, due_today=False):
     if days_overdue <= 90:
         return "逾期61-90天"
     return "逾期90天以上"
+
+def matches_aging_filter(row, selected_filter):
+    """Match one exact aging bucket or the aggregate overdue view."""
+    if selected_filter == "全部":
+        return True
+    if selected_filter == "逾期":
+        return int(row["逾期天数"]) > 0
+    return row["账龄区间"] == selected_filter
 
 
 class ReceivableStore:
@@ -538,7 +547,7 @@ class App(tk.Tk):
         search.bind("<KeyRelease>", lambda _event: self.refresh())
         ttk.Label(filters, text="状态").pack(side="left", padx=(12, 3))
         self.filter_var = tk.StringVar(value="全部")
-        ttk.Combobox(filters, textvariable=self.filter_var, values=["全部", "未到期", "今日到期", "逾期", "已结清"], state="readonly", width=12).pack(side="left")
+        ttk.Combobox(filters, textvariable=self.filter_var, values=AGING_FILTERS, state="readonly", width=15).pack(side="left")
         self.filter_var.trace_add("write", lambda *_args: self.refresh())
 
         frame = ttk.Frame(self)
@@ -566,13 +575,7 @@ class App(tk.Tk):
         for row in rows:
             if query and query not in " ".join(str(value) for value in row.values()).lower():
                 continue
-            if selected_filter == "今日到期" and row["账龄区间"] != "今日到期":
-                continue
-            if selected_filter == "逾期" and int(row["逾期天数"]) <= 0:
-                continue
-            if selected_filter == "未到期" and row["账龄区间"] != "未到期":
-                continue
-            if selected_filter == "已结清" and row["账龄区间"] != "已结清":
+            if not matches_aging_filter(row, selected_filter):
                 continue
             self.tree.insert("", "end", iid=row["单据编号"], values=[row.get(field, "") for field in AGING_FIELDS])
             shown += 1

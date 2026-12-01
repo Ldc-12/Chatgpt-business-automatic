@@ -313,8 +313,27 @@ def test_fully_paid_invoice_due_today_remains_settled(tmp_path):
 
 def test_gui_exposes_a_separate_due_today_filter():
     source = PATH.read_text(encoding="utf-8")
-    assert 'values=["全部", "未到期", "今日到期", "逾期", "已结清"]' in source
-    assert 'if selected_filter == "今日到期" and row["账龄区间"] != "今日到期":' in source
+    assert "values=AGING_FILTERS" in source
+    assert "if not matches_aging_filter(row, selected_filter):" in source
+
+
+@pytest.mark.parametrize(
+    "bucket, overdue_days",
+    [
+        ("未到期", 0),
+        ("今日到期", 0),
+        ("逾期1-30天", 1),
+        ("逾期31-60天", 31),
+        ("逾期61-90天", 61),
+        ("逾期90天以上", 91),
+        ("已结清", 0),
+    ],
+)
+def test_aging_filter_supports_each_exact_bucket_and_aggregate_overdue(bucket, overdue_days):
+    row = {"账龄区间": bucket, "逾期天数": str(overdue_days)}
+    for candidate in MODULE.AGING_FILTERS:
+        expected = candidate in ("全部", bucket) or (candidate == "逾期" and overdue_days > 0)
+        assert MODULE.matches_aging_filter(row, candidate) is expected
 
 
 def test_self_test_passes():

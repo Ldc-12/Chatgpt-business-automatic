@@ -761,3 +761,111 @@ def test_carrier_period_gui_exposes_date_range_export():
     assert '("导出承运商区间对账", self.export_carrier_period_analysis)' in source
     assert "simpledialog.askstring" in source
     assert "export_carrier_period_performance_csv" in source
+
+
+def test_filter_shipping_rows_combines_keyword_status_carrier_and_preserves_rows():
+    today = date.today()
+    overdue = sample(**{
+        "发货编号": "XY-S-FILTER-LATE",
+        "订单编号": "ORDER-FILTER-LATE",
+        "商品/SKU": "红色手机",
+        "承诺发货日期": (today - timedelta(days=1)).isoformat(),
+        "买家备注": "PRIVATE-BUYER-SECRET",
+    })
+    awaiting_pickup = sample(**{
+        "发货编号": "XY-S-FILTER-PICKUP",
+        "订单编号": "ORDER-FILTER-PICKUP",
+        "商品/SKU": "黑色手机",
+        "承运商": "顺丰速运",
+        "运单号": "SF-FILTER-001",
+        "实际发货日期": today.isoformat(),
+        "物流状态": "待揽收",
+    })
+    exception = sample(**{
+        "发货编号": "XY-S-FILTER-EXCEPTION",
+        "订单编号": "ORDER-FILTER-EXCEPTION",
+        "承运商": "中通快递",
+        "物流状态": "异常",
+        "异常说明": "买家地址需要人工核实",
+    })
+    future = sample(**{
+        "发货编号": "XY-S-FILTER-FUTURE",
+        "订单编号": "ORDER-FILTER-FUTURE",
+        "承诺发货日期": (today + timedelta(days=1)).isoformat(),
+    })
+    rows = [overdue, awaiting_pickup, exception, future]
+    before = [dict(row) for row in rows]
+
+    assert [
+        row["发货编号"]
+        for row in module.filter_shipping_rows(rows, keyword="sf-filter")
+    ] == ["XY-S-FILTER-PICKUP"]
+    assert [
+        row["发货编号"]
+        for row in module.filter_shipping_rows(
+            rows,
+            keyword="sf-filter",
+            status="待处理",
+            carrier="顺丰速运",
+            as_of=today,
+        )
+    ] == ["XY-S-FILTER-PICKUP"]
+    assert [
+        row["发货编号"]
+        for row in module.filter_shipping_rows(rows, status="待处理", as_of=today)
+    ] == [
+        "XY-S-FILTER-LATE",
+        "XY-S-FILTER-PICKUP",
+        "XY-S-FILTER-EXCEPTION",
+    ]
+    assert [
+        row["发货编号"]
+        for row in module.filter_shipping_rows(
+            rows, status="待处理", carrier="顺丰速运", as_of=today
+        )
+    ] == ["XY-S-FILTER-PICKUP"]
+    assert [
+        row["发货编号"]
+        for row in module.filter_shipping_rows(
+            rows, carrier=module.UNASSIGNED_CARRIER_FILTER
+        )
+    ] == ["XY-S-FILTER-LATE", "XY-S-FILTER-FUTURE"]
+    assert module.filter_shipping_rows(rows, keyword="private-buyer-secret") == []
+    assert rows == before
+
+
+def test_filter_shipping_rows_rejects_unknown_status_filter():
+    with pytest.raises(ValueError, match="筛选条件"):
+        module.filter_shipping_rows([], status="不存在的状态")
+
+
+def test_shipping_gui_exposes_local_search_and_combined_filters():
+    app_path = Path(__file__).resolve().parents[1] / "apps" / "闲鱼发货与物流管理助手.py"
+    source = app_path.read_text(encoding="utf-8")
+    assert "filter_shipping_rows" in source
+    assert 'self.search_var.trace_add("write"' in source
+    assert "self.status_filter_var" in source
+    assert "self.carrier_filter_var" in source
+    assert "UNASSIGNED_CARRIER_FILTER" in source
+    assert "显示 {len(ordered)} / {len(self.store.rows)} 单" in source
+    assert "def clear_filters(self):" in source
+
+
+def test_filter_shipping_rows_includes_overdue_delivery_in_pending():
+    today = date.today()
+    overdue_delivery = sample(**{
+        "发货编号": "XY-S-FILTER-DELIVERY-LATE",
+        "下单日期": (today - timedelta(days=5)).isoformat(),
+        "承运商": "中通快递",
+        "运单号": "ZT-DELIVERY-LATE",
+        "实际发货日期": (today - timedelta(days=4)).isoformat(),
+        "揽收确认日期": (today - timedelta(days=3)).isoformat(),
+        "预计送达日期": (today - timedelta(days=1)).isoformat(),
+        "物流状态": "运输中",
+    })
+    result = module.filter_shipping_rows(
+        [overdue_delivery], status="待处理", as_of=today
+    )
+    assert [row["发货编号"] for row in result] == [
+        "XY-S-FILTER-DELIVERY-LATE"
+    ]

@@ -9,7 +9,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
 from src.xianyu_shipping import (
-    CARRIERS, FIELDS, STATUSES, ShippingStore, default_data_path,
+    CARRIERS, FIELDS, STATUSES, UNASSIGNED_CARRIER_FILTER, ShippingStore,
+    default_data_path, filter_shipping_rows,
     carrier_performance, export_carrier_performance_csv,
     export_shipping_attention_csv, export_pickup_handover_csv,
     export_pickup_carrier_summary_csv, carrier_period_performance,
@@ -47,6 +48,48 @@ class App:
         for label, action in actions:
             ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=2)
 
+        filters = ttk.Frame(root, padding=(8, 0, 8, 6))
+        filters.pack(fill="x")
+        self.search_var = tk.StringVar()
+        self.status_filter_var = tk.StringVar(value="全部")
+        self.carrier_filter_var = tk.StringVar(value="全部")
+        self.visible_count = tk.StringVar(value="")
+        ttk.Label(filters, text="关键词").pack(side="left")
+        ttk.Entry(filters, textvariable=self.search_var, width=28).pack(
+            side="left", padx=(4, 12)
+        )
+        ttk.Label(filters, text="状态").pack(side="left")
+        self.status_filter = ttk.Combobox(
+            filters,
+            textvariable=self.status_filter_var,
+            values=("全部", "待处理", *STATUSES),
+            state="readonly",
+            width=11,
+        )
+        self.status_filter.pack(side="left", padx=(4, 12))
+        ttk.Label(filters, text="承运商").pack(side="left")
+        self.carrier_filter = ttk.Combobox(
+            filters,
+            textvariable=self.carrier_filter_var,
+            values=("全部", UNASSIGNED_CARRIER_FILTER),
+            state="readonly",
+            width=18,
+        )
+        self.carrier_filter.pack(side="left", padx=(4, 8))
+        ttk.Button(filters, text="清除筛选", command=self.clear_filters).pack(
+            side="left", padx=4
+        )
+        ttk.Label(filters, textvariable=self.visible_count, anchor="e").pack(
+            side="right"
+        )
+        self.search_var.trace_add("write", lambda *_: self.refresh())
+        self.status_filter.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh()
+        )
+        self.carrier_filter.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh()
+        )
+
         area = ttk.Frame(root, padding=(8, 0, 8, 4))
         area.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(area, columns=DISPLAY_COLUMNS, show="headings")
@@ -69,8 +112,24 @@ class App:
     def refresh(self):
         self.tree.delete(*self.tree.get_children())
         today = date.today()
-        ordered = sorted(
+        carrier_values = (
+            "全部",
+            UNASSIGNED_CARRIER_FILTER,
+            *sorted({row["承运商"] for row in self.store.rows if row["承运商"]}),
+        )
+        self.carrier_filter.configure(values=carrier_values)
+        if self.carrier_filter_var.get() not in carrier_values:
+            self.carrier_filter_var.set("全部")
+
+        filtered = filter_shipping_rows(
             self.store.rows,
+            keyword=self.search_var.get(),
+            status=self.status_filter_var.get(),
+            carrier=self.carrier_filter_var.get(),
+            as_of=today,
+        )
+        ordered = sorted(
+            filtered,
             key=lambda row: (row["承诺发货日期"], row["物流状态"], row["订单编号"]),
         )
         for row in ordered:
@@ -83,6 +142,7 @@ class App:
                     row["物流状态"], risk["提醒"] or "—",
                 ),
             )
+        self.visible_count.set(f"显示 {len(ordered)} / {len(self.store.rows)} 单")
         report = shipping_summary(self.store.rows, as_of=today)
         self.status.set(
             f"发货：{report['发货总数']} 单｜发货逾期：{report['发货逾期数量']}｜"
@@ -90,6 +150,12 @@ class App:
             f"物流异常：{report['异常件数量']}｜规则版本：XY-SHIPPING-2026.11｜"
             f"本地数据：{self.store.path}"
         )
+
+    def clear_filters(self):
+        self.search_var.set("")
+        self.status_filter_var.set("全部")
+        self.carrier_filter_var.set("全部")
+        self.refresh()
 
     def selected_id(self):
         selected = self.tree.selection()

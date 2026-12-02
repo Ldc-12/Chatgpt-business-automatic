@@ -480,7 +480,7 @@ def test_pickup_handover_export_only_waiting_pickup_sorts_and_omits_buyer_notes(
 
     assert module.export_pickup_handover_csv(rows, path) == 3
     assert rows == before
-    assert path.read_bytes().startswith(b"\\xef\\xbb\\xbf")
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         assert reader.fieldnames == list(module.PICKUP_HANDOVER_FIELDS)

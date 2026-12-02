@@ -26,6 +26,7 @@ CARRIERS = (
     "极兔速递", "中国邮政", "邮政EMS", "京东物流", "德邦快递", "其他",
 )
 STATUSES = ("待打包", "待揽收", "运输中", "派送中", "已签收", "异常", "已取消")
+UNASSIGNED_CARRIER_FILTER = "未填写承运商（空）"
 STATUS_TRANSITIONS = {
     "待打包": {"待打包", "待揽收", "异常", "已取消"},
     "待揽收": {"待揽收", "运输中", "异常", "已取消"},
@@ -244,6 +245,53 @@ def shipping_summary(rows: list[dict], as_of: date | None = None) -> dict:
         "送达逾期清单": late_delivery,
         "异常件清单": exceptions,
     }
+
+
+def filter_shipping_rows(
+    rows: list[dict],
+    keyword: str = "",
+    status: str = "全部",
+    carrier: str = "全部",
+    as_of: date | None = None,
+) -> list[dict]:
+    """Filter the visible ledger without mutating rows or changing export scope."""
+    if status not in {"全部", "待处理", *STATUSES}:
+        raise ValueError("物流状态筛选条件无效")
+    today = as_of or date.today()
+    needle = str(keyword or "").strip().casefold()
+    selected_carrier = str(carrier or "全部").strip()
+    searchable_fields = ("发货编号", "订单编号", "商品/SKU", "承运商", "运单号")
+    matched = []
+
+    for row in rows:
+        if status == "待处理":
+            risk = shipping_risk(row, as_of=today)
+            if not (
+                risk["发货逾期"]
+                or risk["等待揽收"]
+                or risk["送达逾期"]
+                or row.get("物流状态") == "异常"
+            ):
+                continue
+        elif status != "全部" and row.get("物流状态") != status:
+            continue
+
+        row_carrier = str(row.get("承运商") or "").strip()
+        if selected_carrier == UNASSIGNED_CARRIER_FILTER:
+            if row_carrier:
+                continue
+        elif selected_carrier != "全部" and row_carrier != selected_carrier:
+            continue
+
+        if needle:
+            haystack = " ".join(
+                str(row.get(field) or "") for field in searchable_fields
+            ).casefold()
+            if needle not in haystack:
+                continue
+        matched.append(row)
+
+    return matched
 
 
 def carrier_performance(rows: list[dict]) -> dict:

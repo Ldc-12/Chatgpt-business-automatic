@@ -355,6 +355,14 @@ ATTENTION_FIELDS = (
 )
 ATTENTION_TEXT_FIELDS = set(ATTENTION_FIELDS) - {"等待揽收天数", "逾期天数"}
 
+PICKUP_HANDOVER_FIELDS = (
+    "承运商", "运单号", "订单编号", "商品/SKU",
+    "实际发货日期", "包裹重量(kg)", "运费(元)",
+)
+PICKUP_HANDOVER_TEXT_FIELDS = {
+    "承运商", "运单号", "订单编号", "商品/SKU", "实际发货日期",
+}
+
 
 def export_shipping_attention_csv(
     rows: list[dict], path: str | Path, as_of: date | None = None
@@ -414,6 +422,31 @@ def export_shipping_attention_csv(
         })
     _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
     return len(attention)
+
+
+def export_pickup_handover_csv(rows: list[dict], path: str | Path) -> int:
+    """Export only parcels awaiting carrier pickup; omit buyer notes and unrelated states."""
+    shipments = []
+    for raw in rows:
+        item = normalize_row(raw)
+        if item["物流状态"] != "待揽收":
+            continue
+        shipments.append({field: item[field] for field in PICKUP_HANDOVER_FIELDS})
+
+    shipments.sort(key=lambda row: (
+        row["承运商"], row["实际发货日期"], row["运单号"], row["订单编号"],
+    ))
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=PICKUP_HANDOVER_FIELDS, extrasaction="raise")
+    writer.writeheader()
+    for row in shipments:
+        writer.writerow({
+            field: _safe_csv_text(row[field])
+            if field in PICKUP_HANDOVER_TEXT_FIELDS else row[field]
+            for field in PICKUP_HANDOVER_FIELDS
+        })
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+    return len(shipments)
 
 
 def _safe_csv_text(value) -> str:

@@ -839,3 +839,22 @@ def test_shipping_gui_exposes_local_search_and_combined_filters():
     assert "UNASSIGNED_CARRIER_FILTER" in source
     assert "显示 {len(ordered)} / {len(self.store.rows)} 单" in source
     assert "def clear_filters(self):" in source
+
+
+def test_filter_shipping_rows_includes_overdue_delivery_in_pending():
+    today = date.today()
+    overdue_delivery = sample(**{
+        "发货编号": "XY-S-FILTER-DELIVERY-LATE",
+        "承运商": "中通快递",
+        "运单号": "ZT-DELIVERY-LATE",
+        "实际发货日期": (today - timedelta(days=4)).isoformat(),
+        "揽收确认日期": (today - timedelta(days=3)).isoformat(),
+        "预计送达日期": (today - timedelta(days=1)).isoformat(),
+        "物流状态": "运输中",
+    })
+    result = module.filter_shipping_rows(
+        [overdue_delivery], status="待处理", as_of=today
+    )
+    assert [row["发货编号"] for row in result] == [
+        "XY-S-FILTER-DELIVERY-LATE"
+    ]

@@ -363,6 +363,11 @@ PICKUP_HANDOVER_TEXT_FIELDS = {
     "承运商", "运单号", "订单编号", "商品/SKU", "实际发货日期",
 }
 
+PICKUP_CARRIER_SUMMARY_FIELDS = (
+    "承运商", "实际发货日期", "待揽收包裹数", "合计重量(kg)", "预估运费(元)",
+)
+PICKUP_CARRIER_SUMMARY_TEXT_FIELDS = {"承运商", "实际发货日期"}
+
 
 def export_shipping_attention_csv(
     rows: list[dict], path: str | Path, as_of: date | None = None
@@ -447,6 +452,60 @@ def export_pickup_handover_csv(rows: list[dict], path: str | Path) -> int:
         })
     _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
     return len(shipments)
+
+
+def carrier_pickup_summary(rows: list[dict]) -> list[dict]:
+    """Aggregate waiting-pickup parcels by carrier and dispatch date without identifiers."""
+    groups = {}
+    for raw in rows:
+        item = normalize_row(raw)
+        if item["物流状态"] != "待揽收":
+            continue
+        key = (item["承运商"], item["实际发货日期"])
+        group = groups.setdefault(key, {
+            "承运商": item["承运商"],
+            "实际发货日期": item["实际发货日期"],
+            "待揽收包裹数": 0,
+            "_重量": Decimal("0"),
+            "_运费": Decimal("0"),
+        })
+        group["待揽收包裹数"] += 1
+        group["_重量"] += Decimal(item["包裹重量(kg)"])
+        group["_运费"] += Decimal(item["运费(元)"])
+
+    report = []
+    for group in groups.values():
+        weight = group["_重量"].quantize(
+            Decimal("0.001"), rounding=ROUND_HALF_UP
+        )
+        weight_text = format(weight, "f").rstrip("0").rstrip(".") or "0"
+        report.append({
+            "承运商": group["承运商"],
+            "实际发货日期": group["实际发货日期"],
+            "待揽收包裹数": group["待揽收包裹数"],
+            "合计重量(kg)": weight_text,
+            "预估运费(元)": _money(group["_运费"], "预估运费"),
+        })
+    report.sort(key=lambda row: (row["承运商"], row["实际发货日期"]))
+    return report
+
+
+def export_pickup_carrier_summary_csv(rows: list[dict], path: str | Path) -> int:
+    """Export a privacy-safe carrier/day pickup summary; return the parcel count."""
+    report = carrier_pickup_summary(rows)
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        buffer, fieldnames=PICKUP_CARRIER_SUMMARY_FIELDS, extrasaction="raise"
+    )
+    writer.writeheader()
+    for row in report:
+        writer.writerow({
+            field: _safe_csv_text(row[field])
+            if field in PICKUP_CARRIER_SUMMARY_TEXT_FIELDS else row[field]
+            for field in PICKUP_CARRIER_SUMMARY_FIELDS
+        })
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+    return sum(row["待揽收包裹数"] for row in report)
 
 
 def _safe_csv_text(value) -> str:
@@ -732,6 +791,15 @@ def self_test() -> None:
         assert len(handover_rows) == 1
         assert handover_rows[0]["运单号"] == "SF-SELF-002"
         assert "买家备注" not in handover_rows[0]
+        pickup_summary_path = root / "pickup-carrier-summary.csv"
+        assert export_pickup_carrier_summary_csv(
+            [attention_sample], pickup_summary_path
+        ) == 1
+        with pickup_summary_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            pickup_summary_rows = list(csv.DictReader(handle))
+        assert len(pickup_summary_rows) == 1
+        assert pickup_summary_rows[0]["待揽收包裹数"] == "1"
+        assert "运单号" not in pickup_summary_rows[0]
         csv_path = root / "shipping.csv"
         store.export_csv(csv_path)
         imported = ShippingStore(root / "imported.json")

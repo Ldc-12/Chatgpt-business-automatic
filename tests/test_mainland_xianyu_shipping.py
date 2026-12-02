@@ -496,6 +496,119 @@ def test_pickup_handover_export_only_waiting_pickup_sorts_and_omits_buyer_notes(
     assert "DO-NOT-EXPORT" not in serialized
 
 
+def test_pickup_carrier_summary_groups_by_carrier_and_date_and_omits_identifiers(tmp_path):
+    today = date.today()
+    dispatch_day = (today - timedelta(days=1)).isoformat()
+    sf_one = sample(**{
+        "发货编号": "XY-S-SUMMARY-01",
+        "订单编号": "PRIVATE-ORDER-01",
+        "商品/SKU": "PRIVATE-SKU-01",
+        "买家备注": "PRIVATE-BUYER-NOTE",
+        "承运商": "顺丰速运",
+        "运单号": "PRIVATE-WAYBILL-01",
+        "实际发货日期": dispatch_day,
+        "物流状态": "待揽收",
+        "包裹重量(kg)": "0.5",
+        "运费(元)": "8.10",
+    })
+    sf_two = sample(**{
+        "发货编号": "XY-S-SUMMARY-02",
+        "订单编号": "PRIVATE-ORDER-02",
+        "商品/SKU": "PRIVATE-SKU-02",
+        "承运商": "顺丰速运",
+        "运单号": "PRIVATE-WAYBILL-02",
+        "实际发货日期": dispatch_day,
+        "物流状态": "待揽收",
+        "包裹重量(kg)": "0.75",
+        "运费(元)": "9.20",
+    })
+    zto = sample(**{
+        "发货编号": "XY-S-SUMMARY-03",
+        "订单编号": "PRIVATE-ORDER-03",
+        "承运商": "中通快递",
+        "运单号": "PRIVATE-WAYBILL-03",
+        "实际发货日期": dispatch_day,
+        "物流状态": "待揽收",
+        "包裹重量(kg)": "2",
+        "运费(元)": "4",
+    })
+    sf_today = sample(**{
+        "发货编号": "XY-S-SUMMARY-04",
+        "订单编号": "PRIVATE-ORDER-04",
+        "承运商": "顺丰速运",
+        "运单号": "PRIVATE-WAYBILL-04",
+        "实际发货日期": today.isoformat(),
+        "物流状态": "待揽收",
+        "包裹重量(kg)": "0.25",
+        "运费(元)": "5",
+    })
+    not_waiting = sample(**{"订单编号": "NOT-WAITING"})
+    rows = [sf_two, not_waiting, sf_today, zto, sf_one]
+    before = [dict(row) for row in rows]
+    path = tmp_path / "pickup-carrier-summary.csv"
+
+    report = module.carrier_pickup_summary(rows)
+    assert report == [
+        {
+            "承运商": "中通快递",
+            "实际发货日期": dispatch_day,
+            "待揽收包裹数": 1,
+            "合计重量(kg)": "2",
+            "预估运费(元)": "4.00",
+        },
+        {
+            "承运商": "顺丰速运",
+            "实际发货日期": dispatch_day,
+            "待揽收包裹数": 2,
+            "合计重量(kg)": "1.25",
+            "预估运费(元)": "17.30",
+        },
+        {
+            "承运商": "顺丰速运",
+            "实际发货日期": today.isoformat(),
+            "待揽收包裹数": 1,
+            "合计重量(kg)": "0.25",
+            "预估运费(元)": "5.00",
+        },
+    ]
+    assert module.export_pickup_carrier_summary_csv(rows, path) == 4
+    assert rows == before
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == list(module.PICKUP_CARRIER_SUMMARY_FIELDS)
+        exported = list(reader)
+    assert [row["待揽收包裹数"] for row in exported] == ["1", "2", "1"]
+    serialized = path.read_text(encoding="utf-8-sig")
+    for private_value in (
+        "PRIVATE-ORDER", "PRIVATE-SKU", "PRIVATE-BUYER-NOTE", "PRIVATE-WAYBILL",
+    ):
+        assert private_value not in serialized
+
+
+def test_pickup_carrier_summary_csv_formula_protection_and_empty_header(tmp_path):
+    today = date.today()
+    malicious = sample(**{
+        "承运商": "=HYPERLINK(\"https://bad.example\",\"open\")",
+        "运单号": "PRIVATE-WAYBILL",
+        "实际发货日期": today.isoformat(),
+        "物流状态": "待揽收",
+    })
+    path = tmp_path / "formula-summary.csv"
+    assert module.export_pickup_carrier_summary_csv([malicious], path) == 1
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        exported = list(csv.DictReader(handle))
+    assert exported[0]["承运商"].startswith("'=HYPERLINK")
+    assert "PRIVATE-WAYBILL" not in path.read_text(encoding="utf-8-sig")
+
+    empty_path = tmp_path / "empty-summary.csv"
+    assert module.export_pickup_carrier_summary_csv([sample()], empty_path) == 0
+    with empty_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        assert next(reader) == list(module.PICKUP_CARRIER_SUMMARY_FIELDS)
+        assert list(reader) == []
+
+
 def test_pickup_handover_export_writes_header_when_no_parcels_await_pickup(tmp_path):
     row = sample(**{
         "承诺发货日期": (date.today() + timedelta(days=2)).isoformat(),

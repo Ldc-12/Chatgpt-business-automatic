@@ -791,6 +791,15 @@ def self_test() -> None:
         assert len(handover_rows) == 1
         assert handover_rows[0]["运单号"] == "SF-SELF-002"
         assert "买家备注" not in handover_rows[0]
+        pickup_summary_path = root / "pickup-carrier-summary.csv"
+        assert export_pickup_carrier_summary_csv(
+            [attention_sample], pickup_summary_path
+        ) == 1
+        with pickup_summary_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            pickup_summary_rows = list(csv.DictReader(handle))
+        assert len(pickup_summary_rows) == 1
+        assert pickup_summary_rows[0]["待揽收包裹数"] == "1"
+        assert "运单号" not in pickup_summary_rows[0]
         csv_path = root / "shipping.csv"
         store.export_csv(csv_path)
         imported = ShippingStore(root / "imported.json")

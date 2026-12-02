@@ -436,3 +436,73 @@ def test_attention_export_reports_pickup_age_and_sorts_by_actual_dispatch_date(t
     ]
     assert [row["等待揽收天数"] for row in exported] == ["3", "1"]
     assert [row["逾期天数"] for row in exported] == ["", ""]
+
+
+
+def test_pickup_handover_export_only_waiting_pickup_sorts_and_omits_buyer_notes(tmp_path):
+    today = date.today()
+    older_sf = sample(**{
+        "发货编号": "XY-S-HANDOVER-01",
+        "订单编号": "ORDER-H-01",
+        "商品/SKU": "手机配件",
+        "买家备注": "PRIVATE-BUYER-NOTE",
+        "承运商": "顺丰速运",
+        "运单号": "=HYPERLINK(\"https://bad.example\",\"open\")",
+        "实际发货日期": (today - timedelta(days=3)).isoformat(),
+        "物流状态": "待揽收",
+    })
+    newer_sf = sample(**{
+        "发货编号": "XY-S-HANDOVER-02",
+        "订单编号": "ORDER-H-02",
+        "商品/SKU": "手机壳",
+        "买家备注": "DO-NOT-EXPORT",
+        "承运商": "顺丰速运",
+        "运单号": "SF-NEW",
+        "实际发货日期": (today - timedelta(days=1)).isoformat(),
+        "物流状态": "待揽收",
+    })
+    zto = sample(**{
+        "发货编号": "XY-S-HANDOVER-03",
+        "订单编号": "ORDER-H-03",
+        "承运商": "中通快递",
+        "运单号": "ZT-03",
+        "实际发货日期": (today - timedelta(days=2)).isoformat(),
+        "物流状态": "待揽收",
+    })
+    not_waiting = sample(**{
+        "发货编号": "XY-S-HANDOVER-04",
+        "订单编号": "ORDER-H-04",
+        "承诺发货日期": (today + timedelta(days=1)).isoformat(),
+    })
+    rows = [newer_sf, not_waiting, zto, older_sf]
+    before = [dict(row) for row in rows]
+    path = tmp_path / "pickup-handover.csv"
+
+    assert module.export_pickup_handover_csv(rows, path) == 3
+    assert rows == before
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == list(module.PICKUP_HANDOVER_FIELDS)
+        exported = list(reader)
+
+    assert [row["订单编号"] for row in exported] == [
+        "ORDER-H-03", "ORDER-H-01", "ORDER-H-02",
+    ]
+    assert exported[1]["运单号"].startswith("'=HYPERLINK")
+    assert "买家备注" not in reader.fieldnames
+    serialized = path.read_text(encoding="utf-8-sig")
+    assert "PRIVATE-BUYER-NOTE" not in serialized
+    assert "DO-NOT-EXPORT" not in serialized
+
+
+def test_pickup_handover_export_writes_header_when_no_parcels_await_pickup(tmp_path):
+    row = sample(**{
+        "承诺发货日期": (date.today() + timedelta(days=2)).isoformat(),
+    })
+    path = tmp_path / "empty-pickup-handover.csv"
+    assert module.export_pickup_handover_csv([row], path) == 0
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        assert next(reader) == list(module.PICKUP_HANDOVER_FIELDS)
+        assert list(reader) == []

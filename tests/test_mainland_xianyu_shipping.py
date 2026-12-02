@@ -487,7 +487,7 @@ def test_pickup_handover_export_only_waiting_pickup_sorts_and_omits_buyer_notes(
         exported = list(reader)
 
     assert [row["订单编号"] for row in exported] == [
-        "ORDER-H-01", "ORDER-H-02", "ORDER-H-03",
+        "ORDER-H-03", "ORDER-H-01", "ORDER-H-02",
     ]
     assert exported[0]["运单号"].startswith("'=HYPERLINK")
     assert "买家备注" not in reader.fieldnames

@@ -725,6 +725,13 @@ def self_test() -> None:
         with attention_path.open("r", encoding="utf-8-sig", newline="") as handle:
             attention_rows = list(csv.DictReader(handle))
         assert attention_rows[0]["等待揽收天数"] == "0"
+        handover_path = root / "pickup-handover.csv"
+        assert export_pickup_handover_csv([attention_sample], handover_path) == 1
+        with handover_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            handover_rows = list(csv.DictReader(handle))
+        assert len(handover_rows) == 1
+        assert handover_rows[0]["运单号"] == "SF-SELF-002"
+        assert "买家备注" not in handover_rows[0]
         csv_path = root / "shipping.csv"
         store.export_csv(csv_path)
         imported = ShippingStore(root / "imported.json")

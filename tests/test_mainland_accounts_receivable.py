@@ -456,6 +456,69 @@ def test_customer_summary_aggregates_by_customer_and_respects_historical_cutoff(
     assert current["逾期未回款金额"] == "1000.00"
 
 
+
+def test_customer_summary_breaks_outstanding_amounts_into_aging_buckets_at_cutoff(tmp_path):
+    store = MODULE.ReceivableStore(tmp_path / "ar.json")
+    common = {"开票日期": "2026-07-01"}
+    cases = [
+        ("AR-001", "INV-001", "2026-12-02", "100"),
+        ("AR-002", "INV-002", "2026-12-01", "200"),
+        ("AR-003", "INV-003", "2026-11-20", "300"),
+        ("AR-004", "INV-004", "2026-10-15", "400"),
+        ("AR-005", "INV-005", "2026-09-15", "500"),
+        ("AR-006", "INV-006", "2026-08-01", "600"),
+        ("AR-007", "INV-007", "2026-08-01", "700"),
+    ]
+    for invoice_id, invoice_no, due_date, amount in cases:
+        store.add_invoice(invoice(**{
+            **common,
+            "单据编号": invoice_id,
+            "发票号": invoice_no,
+            "到期日期": due_date,
+            "金额": amount,
+        }))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-003-A",
+        "单据编号": "AR-003",
+        "回款日期": "2026-11-30",
+        "金额": "50",
+    }))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-003-B",
+        "单据编号": "AR-003",
+        "回款日期": "2026-12-02",
+        "金额": "25",
+    }))
+    store.add_receipt(receipt(**{
+        "回款编号": "RCPT-007",
+        "单据编号": "AR-007",
+        "回款日期": "2026-11-30",
+        "金额": "700",
+    }))
+
+    row = store.customer_summary_rows("2026-12-01")[0]
+    expected = {
+        "未到期未回款金额": "100.00",
+        "今日到期未回款金额": "200.00",
+        "逾期1-30天未回款金额": "250.00",
+        "逾期31-60天未回款金额": "400.00",
+        "逾期61-90天未回款金额": "500.00",
+        "逾期90天以上未回款金额": "600.00",
+    }
+    for field, amount in expected.items():
+        assert row[field] == amount
+    assert row["未回款金额"] == "2050.00"
+    assert row["逾期未回款金额"] == "1750.00"
+    assert sum(MODULE.Decimal(row[field]) for field in expected) == MODULE.Decimal(row["未回款金额"])
+
+    output = tmp_path / "customer-aging-buckets.csv"
+    store.export_customer_summary_csv(output, "2026-12-01")
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        exported = list(csv.DictReader(handle))
+    assert exported[0]["逾期90天以上未回款金额"] == "600.00"
+    assert exported[0]["今日到期未回款金额"] == "200.00"
+
+
 def test_customer_summary_csv_is_utf8_bom_formula_safe_and_atomic(tmp_path, monkeypatch):
     store = MODULE.ReceivableStore(tmp_path / "ar.json")
     store.add_invoice(invoice(**{"客户名称": '=HYPERLINK("x","x")'}))

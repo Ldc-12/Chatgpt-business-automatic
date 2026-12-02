@@ -347,6 +347,135 @@ def export_carrier_performance_csv(rows: list[dict], path: str | Path) -> int:
     return len(report["承运商明细"])
 
 
+def _parse_report_date(value, label: str) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    raw = str(value if value is not None else "").strip()
+    try:
+        parsed = date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ValueError(f"{label}必须使用 YYYY-MM-DD 格式") from exc
+    if parsed.isoformat() != raw:
+        raise ValueError(f"{label}必须使用 YYYY-MM-DD 格式")
+    return parsed
+
+
+def carrier_period_performance(
+    rows: list[dict], start_date, end_date
+) -> list[dict]:
+    """Aggregate dispatched shipments by carrier for an inclusive dispatch-date range."""
+    start = _parse_report_date(start_date, "统计开始日期")
+    end = _parse_report_date(end_date, "统计结束日期")
+    if start > end:
+        raise ValueError("统计开始日期不能晚于统计结束日期")
+
+    groups = {}
+    for raw in rows:
+        item = normalize_row(raw)
+        if (
+            item["物流状态"] not in CARRIER_PERIOD_STATUSES
+            or not item["实际发货日期"]
+        ):
+            continue
+        dispatched = date.fromisoformat(item["实际发货日期"])
+        if not start <= dispatched <= end:
+            continue
+
+        carrier = item["承运商"] or "未填写承运商"
+        stat = groups.setdefault(carrier, {
+            "承运商": carrier,
+            "发货件数": 0,
+            "已签收件数": 0,
+            "准时评估件数": 0,
+            "准时签收件数": 0,
+            "逾期签收件数": 0,
+            "缺少预计送达件数": 0,
+            "异常件数": 0,
+            "_区间运费": Decimal("0"),
+            "_已签收运费": Decimal("0"),
+            "_揽收到签收天数": 0,
+        })
+        stat["发货件数"] += 1
+        stat["_区间运费"] += Decimal(item["运费(元)"])
+        if item["物流状态"] == "异常":
+            stat["异常件数"] += 1
+        if item["物流状态"] != "已签收":
+            continue
+
+        stat["已签收件数"] += 1
+        stat["_已签收运费"] += Decimal(item["运费(元)"])
+        pickup = date.fromisoformat(item["揽收确认日期"])
+        signed = date.fromisoformat(item["签收日期"])
+        stat["_揽收到签收天数"] += (signed - pickup).days
+        expected = item["预计送达日期"]
+        if not expected:
+            stat["缺少预计送达件数"] += 1
+            continue
+        stat["准时评估件数"] += 1
+        if signed <= date.fromisoformat(expected):
+            stat["准时签收件数"] += 1
+        else:
+            stat["逾期签收件数"] += 1
+
+    report = []
+    for carrier, stat in groups.items():
+        assessed = stat["准时评估件数"]
+        delivered = stat["已签收件数"]
+        on_time_rate = ""
+        if assessed:
+            rate = (
+                Decimal(stat["准时签收件数"]) * Decimal("100")
+                / Decimal(assessed)
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            on_time_rate = format(rate, "f")
+        average_days = ""
+        if delivered:
+            average = (
+                Decimal(stat["_揽收到签收天数"]) / Decimal(delivered)
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            average_days = format(average, "f")
+        report.append({
+            "统计开始日期": start.isoformat(),
+            "统计结束日期": end.isoformat(),
+            "承运商": carrier,
+            "发货件数": stat["发货件数"],
+            "已签收件数": delivered,
+            "未签收件数": stat["发货件数"] - delivered,
+            "准时评估件数": assessed,
+            "准时签收件数": stat["准时签收件数"],
+            "逾期签收件数": stat["逾期签收件数"],
+            "缺少预计送达件数": stat["缺少预计送达件数"],
+            "异常件数": stat["异常件数"],
+            "准时率(%)": on_time_rate,
+            "平均揽收到签收天数": average_days,
+            "区间录入运费(元)": _money(stat["_区间运费"], "区间录入运费"),
+            "已签收运费(元)": _money(stat["_已签收运费"], "已签收运费"),
+        })
+    report.sort(key=lambda row: (-row["发货件数"], row["承运商"]))
+    return report
+
+
+def export_carrier_period_performance_csv(
+    rows: list[dict], path: str | Path, start_date, end_date
+) -> int:
+    """Export a privacy-safe carrier reconciliation for an inclusive dispatch-date range."""
+    report = carrier_period_performance(rows, start_date, end_date)
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        buffer, fieldnames=CARRIER_PERIOD_FIELDS, extrasaction="raise"
+    )
+    writer.writeheader()
+    for row in report:
+        writer.writerow({
+            field: _safe_csv_text(row[field])
+            if field in CARRIER_PERIOD_TEXT_FIELDS else row[field]
+            for field in CARRIER_PERIOD_FIELDS
+        })
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+    return len(report)
+
 
 ATTENTION_FIELDS = (
     "发货编号", "订单编号", "商品/SKU", "承运商", "运单号",
@@ -367,6 +496,15 @@ PICKUP_CARRIER_SUMMARY_FIELDS = (
     "承运商", "实际发货日期", "待揽收包裹数", "合计重量(kg)", "预估运费(元)",
 )
 PICKUP_CARRIER_SUMMARY_TEXT_FIELDS = {"承运商", "实际发货日期"}
+
+CARRIER_PERIOD_FIELDS = (
+    "统计开始日期", "统计结束日期", "承运商", "发货件数", "已签收件数",
+    "未签收件数", "准时评估件数", "准时签收件数", "逾期签收件数",
+    "缺少预计送达件数", "异常件数", "准时率(%)",
+    "平均揽收到签收天数", "区间录入运费(元)", "已签收运费(元)",
+)
+CARRIER_PERIOD_TEXT_FIELDS = {"统计开始日期", "统计结束日期", "承运商"}
+CARRIER_PERIOD_STATUSES = {"待揽收", "运输中", "派送中", "已签收", "异常"}
 
 
 def export_shipping_attention_csv(
@@ -772,6 +910,14 @@ def self_test() -> None:
         assert performance["承运商明细"][0]["已签收单数"] == 1
         analysis_path = root / "carrier-performance.csv"
         assert export_carrier_performance_csv(store.rows, analysis_path) == 1
+        period_path = root / "carrier-period-reconciliation.csv"
+        assert export_carrier_period_performance_csv(
+            store.rows, period_path, today, today
+        ) == 1
+        with period_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            period_rows = list(csv.DictReader(handle))
+        assert period_rows[0]["发货件数"] == "1"
+        assert period_rows[0]["已签收件数"] == "1"
         attention_sample = dict(sample, **{
             "发货编号": "XY-S-SELF-002", "订单编号": "ORDER-SELF-002",
             "承运商": "顺丰速运", "运单号": "SF-SELF-002",

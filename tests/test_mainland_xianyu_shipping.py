@@ -855,6 +855,7 @@ def test_filter_shipping_rows_includes_overdue_delivery_in_pending():
     today = date.today()
     overdue_delivery = sample(**{
         "发货编号": "XY-S-FILTER-DELIVERY-LATE",
+        "下单日期": (today - timedelta(days=5)).isoformat(),
         "承运商": "中通快递",
         "运单号": "ZT-DELIVERY-LATE",
         "实际发货日期": (today - timedelta(days=4)).isoformat(),

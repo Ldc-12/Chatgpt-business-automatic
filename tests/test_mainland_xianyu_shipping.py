@@ -802,6 +802,16 @@ def test_filter_shipping_rows_combines_keyword_status_carrier_and_preserves_rows
     ] == ["XY-S-FILTER-PICKUP"]
     assert [
         row["发货编号"]
+        for row in module.filter_shipping_rows(
+            rows,
+            keyword="sf-filter",
+            status="待处理",
+            carrier="顺丰速运",
+            as_of=today,
+        )
+    ] == ["XY-S-FILTER-PICKUP"]
+    assert [
+        row["发货编号"]
         for row in module.filter_shipping_rows(rows, status="待处理", as_of=today)
     ] == [
         "XY-S-FILTER-LATE",

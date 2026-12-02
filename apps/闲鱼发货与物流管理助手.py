@@ -11,7 +11,7 @@ from src.license import require_license
 from src.xianyu_shipping import (
     CARRIERS, FIELDS, STATUSES, ShippingStore, default_data_path,
     carrier_performance, export_carrier_performance_csv,
-    export_shipping_attention_csv,
+    export_shipping_attention_csv, export_pickup_handover_csv,
     self_test, shipping_risk, shipping_summary,
 )
 
@@ -37,6 +37,7 @@ class App:
             ("物流汇总", self.summary), ("承运商分析", self.carrier_analysis),
             ("导出承运商分析", self.export_carrier_analysis),
             ("导出待处理清单", self.export_attention),
+            ("导出揽收交接单", self.export_pickup_handover),
             ("备份", self.backup), ("恢复备份", self.restore),
         ]
         for label, action in actions:
@@ -268,6 +269,22 @@ class App:
                 messagebox.showinfo(
                     "导出完成",
                     f"已导出 {count} 条待处理发货记录（UTF-8 BOM）；无待处理记录时仅导出表头。",
+                )
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("导出失败", str(exc))
+
+
+    def export_pickup_handover(self):
+        path = filedialog.asksaveasfilename(
+            initialfile="快递揽收交接单.csv",
+            defaultextension=".csv", filetypes=[("CSV 文件", "*.csv")],
+        )
+        if path:
+            try:
+                count = export_pickup_handover_csv(self.store.rows, path)
+                messagebox.showinfo(
+                    "导出完成",
+                    f"已导出 {count} 条待揽收记录（UTF-8 BOM）；不包含买家备注。",
                 )
             except (OSError, ValueError) as exc:
                 messagebox.showerror("导出失败", str(exc))

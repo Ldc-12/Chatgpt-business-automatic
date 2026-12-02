@@ -1,3 +1,57 @@
+# Latest checkpoint — 2026-12-02 (PR #171 merged; Main Windows #660 and ABE #600 verified)
+
+> This checkpoint describes the latest successful main product-code release as of this update. PR #172 is a separate, still-unmerged candidate and must not be substituted for this main package.
+
+## Repository and merged product change
+
+- Main HEAD / product-code commit: `f332730877bf4514dac247760656f5e055ccc67d`.
+- PR [#171 — Add customer receivables aging bucket amounts](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/171) was squash-merged as the commit above. PR head before merge: `01aae354caa2e06a005702a3d8e7a98275332bba`.
+- The offline Small Business Accounts Receivable & Reconciliation Assistant now includes six cutoff-aware customer outstanding-balance buckets (not due, due today, 1–30, 31–60, 61–90 and over 90 days). Fully settled invoices are excluded; receipts after the selected cutoff do not reduce historical balances; the six buckets must sum to the customer outstanding amount. Multiple customer names under one customer code are surfaced for review.
+- No invoice/receipt JSON schema, import/export format, backup format, product ID, production public key, seller private key, or external-service dependency changed. The Chinese manual documents the cutoff and reconciliation rules.
+- PR candidate Mainland Windows run [#659](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46635622623): 48/48 jobs succeeded before merge; receivables candidate job `142601212065` reported 190 tests passed; source and frozen EXE self-tests succeeded.
+
+## Main Mainland Windows release #660
+
+- Main run [#660](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599): **48/48 jobs succeeded**, no failed jobs, on commit `f332730877bf4514dac247760656f5e055ccc67d`.
+- Receivables assistant job `143174176729`: **190 tests passed**; source self-test succeeded; PyInstaller 6.22.3 build succeeded; frozen EXE self-test succeeded with process exit code 0.
+- Single-product artifact [15564304691](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564304691): 29,605,675 bytes; outer ZIP SHA256 `bbbc3ce4f053f189f266c4afaf056417141320b127f9112f2a884cb12f930533`; ZIP CRC passed. Nested delivery ZIP: 14,796,827 bytes, SHA256 `e8840d59c3ddf538d509636fd67312c73ad4c0f58277f6b56db7a2f4c8542f89`. EXE: 15,079,541 bytes, SHA256 `4e494980032e8bd744f945438dd173518ad7ed4ef2d215f35c4af8298d8fd5d9`. Chinese manual: 7,924 bytes, SHA256 `702d804633c360ae02eb55df6bd82bb05d107b31292b3daee0c960dab3ce304a`.
+- Package job `143175498283` logged `MAINLAND_PACKAGE_INSPECTION_OK`, CRC passed, `POST_UPLOAD_PACKAGE_REDOWNLOAD_OK`, `MAINLAND_PACKAGE_CHUNKING_OK` (37 parts; 774,726,944 bytes; SHA256 match) and `MAINLAND_PACKAGE_CHUNK_GROUPING_OK` (8 groups). GitHub's post-upload re-download inspection matched the inspected inner ZIP byte-for-byte.
+
+## Latest mainland-phase1-customer-package — independently downloaded and verified
+
+- Customer package artifact [15564644173](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564644173): 774,948,656 bytes; artifact digest `sha256:d63570a11ce4f04a3e15c800a52a8ff392d1ce1d5e6b09d4564c6a386a2dd2ba`.
+- Manifest artifact [15563778687](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15563778687): 5,095 bytes; artifact digest `sha256:0645931046d2526d5852a3d908b4e047dfd11af9971ff34f6cdb8b2e9992a6f5`.
+- Eight group artifacts were independently downloaded and checked: 01 [15564352708](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564352708), 02 [15564761860](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564761860), 03 [15564113259](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564113259), 04 [15565265284](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15565265284), 05 [15564562318](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15564562318), 06 [15565320527](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15565320527), 07 [15565001012](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15565001012), 08 [15565360412](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211599/artifacts/15565360412). All eight group ZIP CRC checks and archive SHA256 values matched GitHub artifact metadata; all **37** constituent parts matched manifest byte counts and SHA256 values.
+- Reassembled inner ZIP: **774,726,944 bytes**, SHA256 `6cb1c493de97c9c44ee9072bfbbb285f4e2ef910a48d44205865ac040f520720`; ZIP CRC passed; 100 entries, 98 files and 2 directories; **47 EXE files and 47 product manuals**. The 50 Markdown files also include the bundle catalog, package README and manual index.
+- All archive entries have timestamp `2026-12-02 02:48:04 UTC` (`2026-12-02 10:48:04 Asia/Shanghai`).
+- The package README confirms local Windows operation without ChatGPT, VPN or external AI. The manual index, bundle catalog and package descriptions are present.
+- Bundle catalog: A Office Efficiency 5 / ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F full bundle 46 business apps + launcher / ¥39.9. These are suggested prices, not verified transaction prices.
+
+## Autonomous Business Engine #600
+
+- Run [#600](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211572): build/deploy **2/2 succeeded** on commit `f332730877bf4514dac247760656f5e055ccc67d`.
+- Build job `143174175261`: **1,171 tests passed in 6.14s**; market source status `live`, error `null`; business/product/Xianyu factories completed; 12 product pages and 12 Xianyu catalog entries generated.
+- Pages artifact [15564626416](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211572/artifacts/15564626416): 46,421 bytes, SHA256 `aabf3e6471f1d9a6bbbda38f9e474d4200e58254e55611cbaf45f78c3d6ca802`; ZIP CRC passed. Independently inspected inner TAR: 198 entries, 152 files, 17 `product.json`, 12 `listing.txt`; catalog contains 12 products.
+- General Windows EXE Build [#368](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211534): 2/2 succeeded. Artifact [15563893845](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46797211534/artifacts/15563893845): 11,126,258 bytes; digest `sha256:4396ed1fecae481703373ff9c8aa37554dd0a64a7b26dbe8479a6ac8b58c955a`.
+
+## New Xianyu shipping enhancement — PR #172 (not merged)
+
+- PR [#172 — Add privacy-safe carrier pickup handover export](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/172) is separate from the main #660 release and remains open.
+- Adds a UTF-8 BOM CSV handover sheet limited to `待揽收` shipments, sorted by carrier, actual dispatch date, tracking number and order number. It excludes buyer notes and exception details, uses formula-safe text handling and atomic replacement, and has a GUI action, Chinese manual section, regression tests and frozen self-test coverage. No ledger schema, full-ledger import/export format, backup format, product ID or license key changed.
+- Candidate run [#663](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46798339374) is in progress at this checkpoint. Shipping job `143178035194`: **162 tests passed**, source self-test succeeded, PyInstaller 6.22.3 build succeeded, frozen EXE self-test exited 0; candidate single-product artifact [15564014875](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46798339374/artifacts/15564014875) was independently downloaded and checked (outer ZIP 29,564,639 bytes, SHA256 `f542e87b24df4a169282ec4c7f93854f10363df40c5c0899672f2d7db1e37b68`; nested ZIP CRC passed; nested SHA256 `835c9055a44cb2705a25c6df766fc012c29977655cd20241db6e34f96733dd44`; EXE SHA256 `3718c27e63a192acde5589be1be4ac15624c6903e04d30271a91d742915a4213`; updated manual SHA256 `f6577af5027a70c5f00baad408503365d6dbec6f82d28062cb44f9d2a4111b49`). The manual includes the new handover instructions.
+- Earlier candidate #661 failed one sorting-order assertion; after correction, #662 exposed a second test assertion checking the formula-safe tracking value on the wrong sorted row. Both were test expectation errors, not product-code failures; they were corrected in commits `50ecaa8ce8b9197e182d09d337e81cc746875fd5` and `da81c7ff0d14fc10890b2ac8f8b30cfb2f690256`. The latest #663 is the validating run; **do not merge PR #172 until its full 48-job Windows/package workflow and candidate customer-package checks pass**.
+
+## Remaining release blockers — pending final acceptance
+
+- `src/license.py` embedded Ed25519 public-key DER SHA256: `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem` DER SHA256: `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- The mismatch remains unresolved. No seller private key was accessed, uploaded, guessed, generated, replaced or rotated.
+- The seller must use the original private key on a trusted Windows PC to export only its public PEM or SHA256 fingerprint with `tools/export_license_public_key.py`; do not send the private key. If the original key is unavailable locally, recover its existing secure backup rather than creating a replacement.
+- Real Windows seller-key match, license issue/activation, close/restart re-verification and GUI/data workflow acceptance remain incomplete.
+- **Release status: PENDING FINAL ACCEPTANCE.** The customer package is technically built and independently verified, but it must not be represented as fully sale-ready or listed as a fully accepted product set until the seller-key and real Windows activation gates pass.
+
+---
+
 # Latest checkpoint — 2026-12-01 (PR #169 merged; Main Windows #658, ABE #597 and Windows EXE Build #366 verified)
 
 > This is the newest release checkpoint. Older sections remain historical records and must not be used as substitutes for this package.

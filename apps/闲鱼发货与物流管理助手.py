@@ -4,7 +4,7 @@ import sys
 import tkinter as tk
 from datetime import date, timedelta
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
@@ -12,7 +12,8 @@ from src.xianyu_shipping import (
     CARRIERS, FIELDS, STATUSES, ShippingStore, default_data_path,
     carrier_performance, export_carrier_performance_csv,
     export_shipping_attention_csv, export_pickup_handover_csv,
-    export_pickup_carrier_summary_csv,
+    export_pickup_carrier_summary_csv, carrier_period_performance,
+    export_carrier_period_performance_csv,
     self_test, shipping_risk, shipping_summary,
 )
 
@@ -37,6 +38,7 @@ class App:
             ("导入 CSV", self.import_csv), ("导出 CSV", self.export_csv),
             ("物流汇总", self.summary), ("承运商分析", self.carrier_analysis),
             ("导出承运商分析", self.export_carrier_analysis),
+            ("导出承运商区间对账", self.export_carrier_period_analysis),
             ("导出待处理清单", self.export_attention),
             ("导出揽收交接单", self.export_pickup_handover),
             ("导出承运商交接汇总", self.export_pickup_carrier_summary),
@@ -259,6 +261,49 @@ class App:
                 )
             except (OSError, ValueError) as exc:
                 messagebox.showerror("导出失败", str(exc))
+
+
+    def export_carrier_period_analysis(self):
+        today = date.today()
+        start_default = today.replace(day=1).isoformat()
+        start_date = simpledialog.askstring(
+            "承运商区间对账", "统计开始日期（YYYY-MM-DD）",
+            initialvalue=start_default, parent=self.root,
+        )
+        if start_date is None:
+            return
+        end_date = simpledialog.askstring(
+            "承运商区间对账", "统计结束日期（YYYY-MM-DD）",
+            initialvalue=today.isoformat(), parent=self.root,
+        )
+        if end_date is None:
+            return
+        try:
+            report = carrier_period_performance(
+                self.store.rows, start_date, end_date
+            )
+        except ValueError as exc:
+            messagebox.showerror("日期范围无效", str(exc))
+            return
+
+        path = filedialog.asksaveasfilename(
+            initialfile="承运商区间履约对账.csv",
+            defaultextension=".csv", filetypes=[("CSV 文件", "*.csv")],
+        )
+        if not path:
+            return
+        try:
+            count = export_carrier_period_performance_csv(
+                self.store.rows, path, start_date, end_date
+            )
+            shipment_count = sum(row["发货件数"] for row in report)
+            messagebox.showinfo(
+                "导出完成",
+                f"已导出 {count} 家承运商、{shipment_count} 件发货记录的区间对账"
+                "（按实际发货日期筛选；UTF-8 BOM；不含订单号和运单号）。",
+            )
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("导出失败", str(exc))
 
     def export_attention(self):
         path = filedialog.asksaveasfilename(

@@ -1,6 +1,7 @@
 import csv
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -619,3 +620,144 @@ def test_pickup_handover_export_writes_header_when_no_parcels_await_pickup(tmp_p
         reader = csv.reader(handle)
         assert next(reader) == list(module.PICKUP_HANDOVER_FIELDS)
         assert list(reader) == []
+
+
+
+def test_carrier_period_performance_uses_inclusive_dispatch_dates_and_aggregates():
+    today = date.today()
+    start = today - timedelta(days=4)
+    end = today - timedelta(days=2)
+
+    on_time = delivered_sample(
+        "XY-S-PERIOD-01", pickup_days=4, expected_days=2,
+        signed_days=3, freight="8.10",
+    )
+    on_time["实际发货日期"] = start.isoformat()
+    late = delivered_sample(
+        "XY-S-PERIOD-02", pickup_days=3, expected_days=1,
+        signed_days=0, freight="10",
+    )
+    late["实际发货日期"] = (today - timedelta(days=3)).isoformat()
+    no_eta = delivered_sample(
+        "XY-S-PERIOD-03", pickup_days=2, expected_days=None,
+        signed_days=0, freight="12",
+    )
+    no_eta["实际发货日期"] = end.isoformat()
+    waiting = sample(**{
+        "发货编号": "XY-S-PERIOD-04",
+        "订单编号": "PRIVATE-ORDER-WAIT",
+        "承运商": "顺丰速运",
+        "运单号": "PRIVATE-WAYBILL-WAIT",
+        "实际发货日期": (today - timedelta(days=3)).isoformat(),
+        "物流状态": "待揽收",
+        "运费(元)": "5",
+    })
+    exception = sample(**{
+        "发货编号": "XY-S-PERIOD-05",
+        "订单编号": "PRIVATE-ORDER-EXCEPTION",
+        "实际发货日期": end.isoformat(),
+        "物流状态": "异常",
+        "异常说明": "外包装破损待核",
+        "运费(元)": "3",
+    })
+    outside = delivered_sample("XY-S-PERIOD-OUTSIDE")
+    outside["实际发货日期"] = (start - timedelta(days=1)).isoformat()
+    not_dispatched = sample(**{"发货编号": "XY-S-PERIOD-NO-DATE"})
+    cancelled = sample(**{
+        "发货编号": "XY-S-PERIOD-CANCELLED",
+        "实际发货日期": (today - timedelta(days=3)).isoformat(),
+        "物流状态": "已取消",
+    })
+    rows = [on_time, late, no_eta, waiting, exception, outside, not_dispatched, cancelled]
+    before = [dict(row) for row in rows]
+
+    report = module.carrier_period_performance(rows, start, end)
+    assert report == [
+        {
+            "统计开始日期": start.isoformat(),
+            "统计结束日期": end.isoformat(),
+            "承运商": "顺丰速运",
+            "发货件数": 4,
+            "已签收件数": 3,
+            "未签收件数": 1,
+            "准时评估件数": 2,
+            "准时签收件数": 1,
+            "逾期签收件数": 1,
+            "缺少预计送达件数": 1,
+            "异常件数": 0,
+            "准时率(%)": "50.00",
+            "平均揽收到签收天数": "2.00",
+            "区间录入运费(元)": "35.10",
+            "已签收运费(元)": "30.10",
+        },
+        {
+            "统计开始日期": start.isoformat(),
+            "统计结束日期": end.isoformat(),
+            "承运商": "未填写承运商",
+            "发货件数": 1,
+            "已签收件数": 0,
+            "未签收件数": 1,
+            "准时评估件数": 0,
+            "准时签收件数": 0,
+            "逾期签收件数": 0,
+            "缺少预计送达件数": 0,
+            "异常件数": 1,
+            "准时率(%)": "",
+            "平均揽收到签收天数": "",
+            "区间录入运费(元)": "3.00",
+            "已签收运费(元)": "0.00",
+        },
+    ]
+    assert rows == before
+
+
+def test_carrier_period_csv_is_private_formula_safe_and_empty_output_has_header(tmp_path):
+    today = date.today()
+    malicious = sample(**{
+        "承运商": '=HYPERLINK("https://bad.example","open")',
+        "运单号": "PRIVATE-WAYBILL",
+        "订单编号": "PRIVATE-ORDER",
+        "实际发货日期": today.isoformat(),
+        "物流状态": "待揽收",
+    })
+    path = tmp_path / "carrier-period.csv"
+    assert module.export_carrier_period_performance_csv(
+        [malicious], path, today.isoformat(), today.isoformat()
+    ) == 1
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        exported = list(csv.DictReader(handle))
+    assert exported[0]["承运商"].startswith("'=HYPERLINK")
+    serialized = path.read_text(encoding="utf-8-sig")
+    assert "PRIVATE-WAYBILL" not in serialized
+    assert "PRIVATE-ORDER" not in serialized
+    assert set(exported[0]) == set(module.CARRIER_PERIOD_FIELDS)
+
+    empty_path = tmp_path / "empty-carrier-period.csv"
+    assert module.export_carrier_period_performance_csv(
+        [sample()], empty_path, today, today
+    ) == 0
+    with empty_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        assert next(reader) == list(module.CARRIER_PERIOD_FIELDS)
+        assert list(reader) == []
+
+
+@pytest.mark.parametrize(
+    "start,end,message",
+    [
+        ("2026/12/01", "2026-12-02", "统计开始日期必须使用 YYYY-MM-DD"),
+        ("2026-12-03", "2026-12-02", "统计开始日期不能晚于统计结束日期"),
+    ],
+)
+def test_carrier_period_rejects_invalid_date_ranges(start, end, message):
+    with pytest.raises(ValueError, match=message):
+        module.carrier_period_performance([], start, end)
+
+
+def test_carrier_period_gui_exposes_date_range_export():
+    app_path = Path(__file__).resolve().parents[1] / "apps" / "闲鱼发货与物流管理助手.py"
+    source = app_path.read_text(encoding="utf-8")
+    assert '("导出承运商区间对账", self.export_carrier_period_analysis)' in source
+    assert "simpledialog.askstring" in source
+    assert "export_carrier_period_performance_csv" in source

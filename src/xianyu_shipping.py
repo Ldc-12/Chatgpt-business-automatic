@@ -845,8 +845,17 @@ class ShippingStore:
         if source.stat().st_size > MAX_DATA_BYTES:
             raise ValueError("CSV 文件超过 50 MiB 安全上限")
         incoming = []
-        with source.open("r", encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
+        # Bound the actual read as well as the earlier stat() check: a file can
+        # grow between stat and open, so never decode an unbounded CSV payload.
+        with source.open("rb") as handle:
+            raw = handle.read(MAX_DATA_BYTES + 1)
+        if len(raw) > MAX_DATA_BYTES:
+            raise ValueError("CSV 文件超过 50 MiB 安全上限")
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("CSV 文件必须使用 UTF-8 或 UTF-8 BOM 编码") from exc
+        reader = csv.DictReader(io.StringIO(text, newline=""))
             if reader.fieldnames != list(FIELDS):
                 raise ValueError("CSV 表头必须与软件导出的字段和顺序完全一致")
             for line, row in enumerate(reader, start=2):

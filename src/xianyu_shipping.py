@@ -856,19 +856,19 @@ class ShippingStore:
         except UnicodeDecodeError as exc:
             raise ValueError("CSV 文件必须使用 UTF-8 或 UTF-8 BOM 编码") from exc
         reader = csv.DictReader(io.StringIO(text, newline=""))
-            if reader.fieldnames != list(FIELDS):
-                raise ValueError("CSV 表头必须与软件导出的字段和顺序完全一致")
-            for line, row in enumerate(reader, start=2):
-                if None in row:
-                    raise ValueError(f"第 {line} 行包含多余字段")
-                if not any(str(value or "").strip() for value in row.values()):
-                    continue
-                try:
-                    incoming.append(normalize_row(row))
-                except ValueError as exc:
-                    raise ValueError(f"第 {line} 行：{exc}") from exc
-                if len(incoming) > MAX_ROWS:
-                    raise ValueError("单次最多导入 50000 条发货记录")
+        if reader.fieldnames != list(FIELDS):
+            raise ValueError("CSV 表头必须与软件导出的字段和顺序完全一致")
+        for line, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"第 {line} 行包含多余字段")
+            if not any(str(value or "").strip() for value in row.values()):
+                continue
+            try:
+                incoming.append(normalize_row(row))
+            except ValueError as exc:
+                raise ValueError(f"第 {line} 行：{exc}") from exc
+            if len(incoming) > MAX_ROWS:
+                raise ValueError("单次最多导入 50000 条发货记录")
         self.validate_rows(incoming)
         existing = {row["发货编号"] for row in self.rows}
         duplicates = existing.intersection(row["发货编号"] for row in incoming)

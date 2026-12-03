@@ -3033,3 +3033,33 @@ py tools/export_license_public_key.py --private-key "C:\你的私钥路径\selle
 - Build job #140490363702: **1,024 tests passed in 14.03s**; market/source status `status: live`, `error: null`; product and Xianyu factories completed.
 - Pages artifact [15195710433](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/45994499215/artifacts/15195710433): 46,398 bytes; SHA256 `db12f9e275c532e98c7c69fec8a3daeb6cce6c4a5932454617d37812a1752df6`. Downloaded ZIP CRC passed; internal TAR is 307,200 bytes, SHA256 `6b8a05060251aa8209bf090bf34970501d5920242cd4a1af9c586d10f4d9fd43`, with 198 entries (17 `product.json` and 12 `listing.txt` files). Deploy job #140490657621 succeeded.
 - This was a documentation-only follow-up run; the current product-code build and customer package remain Main #589 / commit `55c337cf53e4dae32f64a58d5751f6970209e3c8`.
+
+
+## Main #672 — independently reassembled customer package verification (2026-12-03)
+
+[Mainland Windows EXE run #672](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46879076494)
+
+- Main product commit: `800a0fa3dc7cde389bb907b7382ee9610e70bd13`; current main release ledger HEAD before this documentation PR: `b463f77927dcfbcb04a07591be624ddd5d1df455`.
+- Workflow result: **48/48 jobs succeeded**.
+- Customer package artifact [15600589087](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46879076494/artifacts/15600589087): 774,963,288 bytes (GitHub artifact ZIP; direct connector download is capped at 512 MiB, so verification used the eight published package-part group artifacts instead).
+- Manifest artifact [15600189745](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46879076494/artifacts/15600189745): 5,093 bytes. Inspection declares inner ZIP size **774,742,933 bytes**, SHA256 `287b25be9961dba1a8b19c47e30a1e95c27760c263117a8f8d2b596597c2d436`, CRC passed, 100 entries (98 files, 2 directories), **47 EXEs** and **47 product manuals** (plus the manual index README).
+- All eight group ZIPs were downloaded and checked with ZIP CRC; all 37 chunk byte counts and SHA256 values matched the manifest. Reassembled inner ZIP size and SHA256 matched exactly; final ZIP CRC passed.
+- Package timestamps: `2026-12-02 12:18:40 UTC` (20:18:40 China Standard Time); one distinct timestamp across package entries.
+- Bundle catalog: A office efficiency 5 / suggested ¥29.9; B store operations 17 / ¥29.9; C finance & trading 17 / ¥29.9; D contracts/construction/property 4 / ¥29.9; E customer/personal matters 3 / ¥19.9; F all 46 business tools + toolbox launcher / ¥39.9. Prices are suggestions, not validated transaction prices.
+- Manifest Artifact digest (outer GitHub artifact): `sha256:5a71f58a15beb4bd6842da9230a697c699a2e4ed7c641c937495edca907efc88`. Customer package Artifact digest: `sha256:3c5f3311588a63204df7793453e7cbb09c3f7ed1a3c93e9826e966e99eead9b9`.
+- [Manifest artifact](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46879076494/artifacts/15600189745); [eight package-part artifacts](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/46879076494).
+
+### Current CSV import hardening PRs — 2026-12-03
+
+- PR #179 introduced a 50 MiB + 1 byte bounded binary read and explicit UTF-8/UTF-8 BOM validation for Xianyu shipping CSV imports. Its Mainland run [#673](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47022757449) failed at Windows test collection, not at EXE packaging: job [143968281377](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47022757449/job/143968281377) reported `IndentationError: unexpected indent` at `src/xianyu_shipping.py:859`. All other 46 product build jobs succeeded; the package job was skipped.
+- The indentation was corrected on a separate branch in PR #180, commit `e4ae017d37b5e6634f9be338f544d2e2072578ba`. Mainland run [#674](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47098817470) was queued/in progress at the time of this record. **Do not merge until the entire Windows matrix and customer-package verification complete successfully.**
+- The failed #673 artifacts are candidate per-product outputs only and are not a new complete customer package.
+- Latest ABE on main: [run #607](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47058024330), build/deploy **2/2 succeeded**, **1,184 tests passed**. Source status was `fallback: HTTPError`, `HTTP Error 502: Bad Gateway`; market data is fallback, not live. Pages artifact [15695039814](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47058024330/artifacts/15695039814), 48,106 bytes, outer SHA256 `536ad00848e460b5e7967f3792699c337226911b66f97cbed49db09b9ce4a2a9`.
+
+### Release acceptance gate — unchanged
+
+- Production public keys remain mismatched: embedded `src/license.py` DER SHA256 `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`; `config/mainland_license_public_key.pem` DER SHA256 `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- No seller private key was accessed, uploaded, guessed, generated, replaced or rotated.
+- Seller must export only the public PEM or SHA256 fingerprint from the original private key on a trusted Windows PC using `tools/export_license_public_key.py`; never upload the private key.
+- Real Windows seller-key match, license issuance/activation, close/restart verification and GUI/data acceptance remain incomplete.
+- **Release status: PENDING FINAL ACCEPTANCE.** Main #672 is technically built and its package independently reassembled and verified, but it is not yet authorized to be represented as fully sale-ready.

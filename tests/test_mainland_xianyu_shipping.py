@@ -869,3 +869,50 @@ def test_filter_shipping_rows_includes_overdue_delivery_in_pending():
     assert [row["发货编号"] for row in result] == [
         "XY-S-FILTER-DELIVERY-LATE"
     ]
+
+
+
+def test_csv_import_caps_actual_read_when_file_grows_after_stat(tmp_path, monkeypatch):
+    store = module.ShippingStore(tmp_path / "shipping.json")
+    store.add(sample())
+    before_rows = list(store.rows)
+    before_bytes = store.path.read_bytes()
+    path = tmp_path / "growing.csv"
+    path.write_bytes(b"header")
+
+    requested = []
+    class GrowingFile:
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def read(self, size=-1):
+            requested.append(size)
+            return b"x" * size
+
+    original_open = module.Path.open
+    def guarded_open(self, mode="r", *args, **kwargs):
+        if self == path and mode == "rb":
+            return GrowingFile()
+        return original_open(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(module.Path, "open", guarded_open)
+    with pytest.raises(ValueError, match="50 MiB"):
+        store.import_csv(path)
+
+    assert requested == [module.MAX_DATA_BYTES + 1]
+    assert store.rows == before_rows
+    assert store.path.read_bytes() == before_bytes
+
+
+def test_csv_import_rejects_invalid_utf8_without_changing_ledger(tmp_path):
+    store = module.ShippingStore(tmp_path / "shipping.json")
+    store.add(sample())
+    before_rows = list(store.rows)
+    before_bytes = store.path.read_bytes()
+    path = tmp_path / "invalid-encoding.csv"
+    path.write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(ValueError, match="UTF-8"):
+        store.import_csv(path)
+    assert store.rows == before_rows
+    assert store.path.read_bytes() == before_bytes

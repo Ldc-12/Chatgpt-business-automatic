@@ -4,7 +4,7 @@ import sys
 import tkinter as tk
 from datetime import date, datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
@@ -262,19 +262,25 @@ class App:
         messagebox.showinfo("导出完成", f"已导出 {len(self.store.rows)} 条记录。")
 
     def export_actions(self):
+        days = simpledialog.askinteger(
+            "跟进提醒范围", "提前多少天提醒？（0 表示仅导出已逾期和今日到期）",
+            initialvalue=3, minvalue=0, maxvalue=365, parent=self.root,
+        )
+        if days is None:
+            return
         path = filedialog.asksaveasfilename(
-            title="导出 3 日内需跟进案件",
+            title=f"导出未来 {days} 日内需跟进案件",
             defaultextension=".csv",
             filetypes=[("CSV 文件", "*.csv")],
         )
         if not path:
             return
         try:
-            count = self.store.export_action_csv(path)
+            count = self.store.export_action_csv(path, due_soon_days=days)
         except (OSError, ValueError) as exc:
             messagebox.showerror("导出失败", str(exc))
             return
-        messagebox.showinfo("导出完成", f"已导出 {count} 条需跟进案件。")
+        messagebox.showinfo("导出完成", f"已导出 {count} 条需跟进案件（提前 {days} 天）。")
 
     def summary(self):
         report = after_sales_summary(self.store.rows)

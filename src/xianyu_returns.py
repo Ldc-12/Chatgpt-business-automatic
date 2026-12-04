@@ -307,7 +307,7 @@ def actionable_cases(rows: list[dict], as_of: date | None = None, due_soon_days:
         })
     priority = {"已逾期": 0, "今日到期": 1}
     results.sort(key=lambda row: (
-        priority[row["待处理类型"]],
+        priority.get(row["待处理类型"], 2),
         row["提醒日期"],
         row["订单编号"],
     ))

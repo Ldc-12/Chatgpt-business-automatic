@@ -400,3 +400,36 @@ def test_self_test_runs_without_network_or_user_data(tmp_path, monkeypatch):
 def test_completed_refund_requires_completion_date():
     with pytest.raises(ValueError, match="必须填写退款完成日期"):
         module.normalize_row(sample(**{"处理状态": "已完成"}))
+
+
+def test_custom_followup_window_is_inclusive_and_validated(tmp_path):
+    today = date(2026, 12, 4)
+    due_in_7 = sample(**{
+        "记录编号": "XY-R-7D", "订单编号": "ORDER-7D",
+        "处理截止日期": (today + timedelta(days=7)).isoformat(),
+    })
+    due_in_8 = sample(**{
+        "记录编号": "XY-R-8D", "订单编号": "ORDER-8D",
+        "处理截止日期": (today + timedelta(days=8)).isoformat(),
+    })
+    overdue = sample(**{
+        "记录编号": "XY-R-LATE", "订单编号": "ORDER-LATE",
+        "处理截止日期": (today - timedelta(days=1)).isoformat(),
+    })
+    rows = [due_in_8, due_in_7, overdue]
+    result = module.actionable_cases(rows, as_of=today, due_soon_days=7)
+    assert [row["记录编号"] for row in result] == ["XY-R-LATE", "XY-R-7D"]
+    assert result[1]["待处理类型"] == "7日内到期"
+
+    store = module.ReturnFollowupStore(tmp_path / "returns.json")
+    store.rows = rows
+    output = tmp_path / "actions.csv"
+    assert store.export_action_csv(output, as_of=today, due_soon_days=7) == 2
+    exported = output.read_text(encoding="utf-8-sig")
+    assert "ORDER-7D" in exported and "ORDER-8D" not in exported
+
+
+@pytest.mark.parametrize("days", [-1, 366, True, 1.5, "7"])
+def test_custom_followup_window_rejects_invalid_values(days):
+    with pytest.raises(ValueError, match="0 到 365"):
+        module.case_risk(sample(), as_of=date(2026, 12, 4), due_soon_days=days)

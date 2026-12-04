@@ -185,7 +185,9 @@ def normalize_row(row: dict, today: date | None = None) -> dict:
     return item
 
 
-def case_risk(row: dict, as_of: date | None = None) -> dict:
+def case_risk(row: dict, as_of: date | None = None, due_soon_days: int = 3) -> dict:
+    if isinstance(due_soon_days, bool) or not isinstance(due_soon_days, int) or not 0 <= due_soon_days <= 365:
+        raise ValueError("提前提醒天数必须是 0 到 365 的整数")
     today = as_of or date.today()
     item = normalize_row(row, today=today)
     empty = {
@@ -213,8 +215,8 @@ def case_risk(row: dict, as_of: date | None = None) -> dict:
             kind, priority = "已逾期", 0
         elif delta == 0:
             kind, priority = "今日到期", 1
-        elif delta >= -3:
-            kind, priority = "3日内到期", 2
+        elif delta >= -due_soon_days and due_soon_days > 0:
+            kind, priority = f"{due_soon_days}日内到期", 2
         else:
             continue
         candidates.append({
@@ -288,12 +290,12 @@ def after_sales_summary(rows: list[dict], as_of: date | None = None) -> dict:
     }
 
 
-def actionable_cases(rows: list[dict], as_of: date | None = None) -> list[dict]:
+def actionable_cases(rows: list[dict], as_of: date | None = None, due_soon_days: int = 3) -> list[dict]:
     today = as_of or date.today()
     results = []
     for raw in rows:
         item = normalize_row(raw, today=today)
-        risk = case_risk(item, as_of=today)
+        risk = case_risk(item, as_of=today, due_soon_days=due_soon_days)
         if not risk["需要跟进"]:
             continue
         results.append({
@@ -303,9 +305,9 @@ def actionable_cases(rows: list[dict], as_of: date | None = None) -> list[dict]:
             "提醒日期": risk["提醒日期"],
             "逾期天数": risk["逾期天数"],
         })
-    priority = {"已逾期": 0, "今日到期": 1, "3日内到期": 2}
+    priority = {"已逾期": 0, "今日到期": 1}
     results.sort(key=lambda row: (
-        priority[row["待处理类型"]],
+        priority.get(row["待处理类型"], 2),
         row["提醒日期"],
         row["订单编号"],
     ))
@@ -490,11 +492,11 @@ class ReturnFollowupStore:
             })
         _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
 
-    def export_action_csv(self, path, as_of: date | None = None):
+    def export_action_csv(self, path, as_of: date | None = None, due_soon_days: int = 3):
         buffer = io.StringIO(newline="")
         writer = csv.DictWriter(buffer, fieldnames=ACTION_FIELDS, extrasaction="raise")
         writer.writeheader()
-        cases = actionable_cases(self.rows, as_of=as_of)
+        cases = actionable_cases(self.rows, as_of=as_of, due_soon_days=due_soon_days)
         for row in cases:
             writer.writerow({
                 field: _safe_csv_text(row[field])

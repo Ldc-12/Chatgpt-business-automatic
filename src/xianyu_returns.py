@@ -290,6 +290,41 @@ def after_sales_summary(rows: list[dict], as_of: date | None = None) -> dict:
     }
 
 
+
+def after_sales_cost_breakdown(rows: list[dict]) -> list[dict]:
+    """Aggregate seller-entered after-sales costs without exposing case identifiers."""
+    grouped = {}
+    for raw in rows:
+        item = normalize_row(raw)
+        key = (item["售后类型"], item["责任归属"])
+        bucket = grouped.setdefault(key, {
+            "案件数": 0,
+            "实际退款金额(元)": Decimal("0"),
+            "补偿金额(元)": Decimal("0"),
+            "卖家承担退货运费(元)": Decimal("0"),
+        })
+        bucket["案件数"] += 1
+        bucket["实际退款金额(元)"] += Decimal(item["实际退款金额(元)"])
+        bucket["补偿金额(元)"] += Decimal(item["补偿金额(元)"])
+        if item["运费承担方"] == "卖家":
+            bucket["卖家承担退货运费(元)"] += Decimal(item["退货运费(元)"])
+    result = []
+    for (case_type, responsibility), bucket in sorted(grouped.items()):
+        refund = bucket["实际退款金额(元)"]
+        compensation = bucket["补偿金额(元)"]
+        freight = bucket["卖家承担退货运费(元)"]
+        result.append({
+            "售后类型": case_type,
+            "责任归属": responsibility,
+            "案件数": bucket["案件数"],
+            "实际退款金额(元)": _money(refund, "实际退款金额"),
+            "补偿金额(元)": _money(compensation, "补偿金额"),
+            "卖家承担退货运费(元)": _money(freight, "卖家承担退货运费"),
+            "已登记售后支出(元)": _money(refund + compensation + freight, "已登记售后支出"),
+        })
+    return result
+
+
 def actionable_cases(rows: list[dict], as_of: date | None = None, due_soon_days: int = 3) -> list[dict]:
     today = as_of or date.today()
     results = []
@@ -505,6 +540,20 @@ class ReturnFollowupStore:
             })
         _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
         return len(cases)
+
+    def export_cost_breakdown_csv(self, path):
+        fields = (
+            "售后类型", "责任归属", "案件数", "实际退款金额(元)",
+            "补偿金额(元)", "卖家承担退货运费(元)", "已登记售后支出(元)",
+        )
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+        writer.writeheader()
+        rows = after_sales_cost_breakdown(self.rows)
+        for row in rows:
+            writer.writerow(row)
+        _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+        return len(rows)
 
     def backup(self, path):
         items = [dict(row) for row in self.rows]

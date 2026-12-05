@@ -1,3 +1,54 @@
+# Latest checkpoint — 2026-12-05 (PR #182 merged; Main Windows #677 and ABE #611 verified)
+
+> Main HEAD: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`. PR #182 is merged. The current main Windows package is technically verified and remains **PENDING FINAL ACCEPTANCE** because the production seller public keys still mismatch and genuine interactive Windows GUI/license activation/restart acceptance is not complete.
+
+## Repository and merged product change
+
+- Main HEAD and product-code commit: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`.
+- PR [#182 — Allow configurable follow-up window in Xianyu returns assistant](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/182) merged at this commit (PR head `7636948a295f4ed3cc594dc7fe13f61236ef7eeb`). Open PRs at checkpoint: **#183 only**; it is a separate unmerged candidate and is not part of this release.
+- The Xianyu returns/refunds assistant now lets the user select a 0–365 day action-export horizon (default 3); zero means overdue and due today only. The range is inclusive; processing deadline and next-follow-up date remain separate priorities; terminal cases are excluded.
+- Existing JSON data, CSV import/export schema, backup/restore format, product ID and production public keys were not changed by PR #182. Chinese manual updated. Product remains local/offline with no VPN, ChatGPT, external AI or cloud dependency.
+
+## PR #182 candidate and Main Mainland Windows #677
+
+- PR candidate Mainland Windows [#676](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47249330028): 48/48 jobs succeeded before merge.
+- Main Mainland Windows [#677](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820): **48/48 jobs succeeded**, zero failed jobs, on main commit `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`.
+- Returns assistant job `145005546557`: **169 tests passed in 1.87s**; `SELF_TEST_OK`; PyInstaller 6.22.3 build completed; frozen EXE self-test `FROZEN_EXE_SELF_TEST_OK`, process exit code 0.
+- Returns single-product artifact [15833029069](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15833029069): 29,556,338 bytes; outer ZIP SHA256 `8f93fff44a98f821345e0d6bd8c3cc8adb36023d76733db210d01b7778692ff9`; outer CRC passed. Inner delivery ZIP: 14,771,791 bytes, SHA256 `6de933549697607bff4b9747192a59457a006ded6c4e34e95d6fc16516949d58`; CRC passed. EXE: 15,054,669 bytes, SHA256 `eccb90eb619491a25a0d60a58d040ae54243b8838fd586e32562f3265241ada1`. Inner ZIP includes the EXE, mainland README and updated Chinese manual (5,879 bytes; SHA256 `90b1098bf97bf5fbbf3c2a3da2e2e3b8c0a395117e4b66297fbe71e1bc5aaffc`).
+- Package job `145007369001` logged `MAINLAND_PACKAGE_INSPECTION_OK`, `POST_UPLOAD_PACKAGE_REDOWNLOAD_OK` (uploaded artifact contents matched inspected ZIP byte-for-byte) and `MAINLAND_PACKAGE_CHUNKING_OK` (37 parts; 774,740,801 bytes; SHA256 match).
+
+## Latest main mainland-phase1-customer-package — independently downloaded and inspected
+
+- Customer package artifact [15836365664](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836365664): 774,961,677 bytes; GitHub artifact digest `sha256:082038501a43349f83a633e787648439de4af74c0676877530dfda7fc377ae48`.
+- Manifest artifact [15837050367](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15837050367): 5,101 bytes; artifact digest `sha256:4514491b4b08bb014c9beb410debd2c1a72f2a5111f98dd21a7e87b6d852558f`.
+- Eight group artifacts: 01 [15836710394](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836710394), 02 [15836130831](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836130831), 03 [15837185482](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15837185482), 04 [15836745706](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836745706), 05 [15836200942](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836200942), 06 [15836800680](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836800680), 07 [15836985686](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836985686), 08 [15837055677](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15837055677).
+- All 8 group ZIP CRC checks passed. All **37** parts were extracted, ordered, and checked against manifest byte counts and SHA256 values. Reassembled inner ZIP: **774,740,801 bytes**, SHA256 `446818e870a94e0c90d373e16ef88a2fa4b5baf01b3f75aeade544aa85b3192b`; ZIP CRC passed; 100 entries, 98 files and 2 directories; **47 EXE files and 47 product manuals**. The 48 Markdown files under the manuals directory include 47 product manuals plus the manual index README.
+- ZIP timestamps: `2026-12-04 11:13:46 UTC` and `2026-12-04 11:13:48 UTC` (2026-12-04 19:13:46/48 China Standard Time).
+- Package README confirms local Windows operation without ChatGPT, VPN or external AI. `套餐说明.txt` and `分类套餐目录.md` were inspected. Bundles: A Office Efficiency 5 / suggested ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F full bundle 46 business apps + toolbox launcher / ¥39.9. Prices remain unvalidated suggestions, not confirmed transactions.
+- A direct download of the 774,961,677-byte top-level customer artifact exceeded the connector's 512 MiB download limit. Instead, all eight independently downloadable group ZIPs and the manifest were downloaded; the exact 774,740,801-byte inner customer ZIP was reassembled and verified against manifest. Do not claim the oversized outer artifact itself was downloaded.
+
+## Autonomous Business Engine #611 and Windows EXE Build #378
+
+- ABE [#611](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47423076883): build/deploy **2/2 succeeded** on main commit `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`; build job `145356412598` reported **1,192 tests passed in 7.32s**. Product and Xianyu factories completed. Market source returned `fallback: HTTPError`; fallback data was used, so current live-market freshness was not verified.
+- Pages artifact [15890321743](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47423076883/artifacts/15890321743): 46,398 bytes; digest `sha256:62d99add9e3f4440966c98f9fa0d3f508751ef0726632ddfe1ceef2a0e0f4634`.
+- Windows EXE Build [#378](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322583007): 2/2 jobs succeeded. This is a separate utility workflow, not the 47-product customer package workflow.
+
+## Failure review
+
+- Mainland Windows #673 failed in the shipping job during pytest collection: `IndentationError: unexpected indent` at `src/xianyu_shipping.py:859`. PR #180 corrected the CSV import indentation; PR #180 was merged and Main #674 subsequently passed 48/48. Main #677 is green with 48/48.
+- Main #677's package job completed inspection, post-upload byte-for-byte re-download validation and chunk generation; no failed jobs remain in #677.
+
+## Remaining release blockers — pending final acceptance
+
+- `src/license.py` embedded Ed25519 public-key DER SHA256: `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem` DER SHA256: `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- The key mismatch remains unresolved. No seller private key was accessed, requested, uploaded, generated, guessed, replaced or rotated.
+- The seller must privately export only the original seller public PEM or SHA256 fingerprint on a trusted Windows PC; never send the private key. Recover the existing secure backup if the original key is unavailable locally rather than generating a replacement.
+- Genuine Windows GUI/use-flow acceptance, seller-key match, real issue/activate test, close/restart re-verification and data/backup workflow acceptance remain incomplete. Frozen EXE self-test is not genuine interactive GUI acceptance.
+- **Release status: PENDING FINAL ACCEPTANCE.** Do not represent the technically verified package as fully accepted or ready to list until seller-key and real Windows GUI/license gates pass.
+
+---
+
 # Latest checkpoint — 2026-12-02 (PR #178 merged; Main Windows #672, ABE #606 and Windows EXE Build #376 verified)
 
 > This checkpoint supersedes the #669/#605 checkpoint below. Main product-code commit is `800a0fa3dc7cde389bb907b7382ee9610e70bd13`. The release remains **PENDING FINAL ACCEPTANCE**: Windows CI and package integrity checks passed, but seller-key activation and genuine interactive Windows GUI acceptance have not passed.

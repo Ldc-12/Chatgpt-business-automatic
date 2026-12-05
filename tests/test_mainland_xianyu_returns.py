@@ -452,6 +452,7 @@ def test_cost_breakdown_groups_amounts_and_excludes_case_identifiers(tmp_path):
         sample(**{
             "记录编号": "XY-R-C", "订单编号": "ORDER-SECRET-C",
             "售后类型": "仅退款", "责任归属": "买家",
+            "买家寄回运单号": "", "买家寄回日期": "",
             "实际退款金额(元)": "10", "补偿金额(元)": "2",
             "退货运费(元)": "0", "运费承担方": "不涉及",
         }),

@@ -471,7 +471,7 @@ def test_cost_breakdown_groups_amounts_and_excludes_case_identifiers(tmp_path):
     output = tmp_path / "cost-breakdown.csv"
     assert store.export_cost_breakdown_csv(output) == 2
     raw = output.read_bytes()
-    assert raw.startswith(b"\\xef\\xbb\\xbf")
+    assert raw.startswith(b"\xef\xbb\xbf")
     text = raw.decode("utf-8-sig")
     assert "ORDER-SECRET" not in text
     assert "XY-R-" not in text

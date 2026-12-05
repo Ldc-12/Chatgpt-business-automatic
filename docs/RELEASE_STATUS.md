@@ -1,3 +1,53 @@
+# Latest checkpoint — 2026-12-05 (PR #183 failure isolated; PR #185 test correction queued)
+
+> Current main HEAD: `a95446e83fec124221ccd7eee381ff82bf392016` (docs-only PR #184; product code remains `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`). Release remains **PENDING FINAL ACCEPTANCE**.
+
+## Repository and pull requests
+
+- Current main HEAD: `a95446e83fec124221ccd7eee381ff82bf392016`, commit message: "Record main #677 package verification and blockers (#184)".
+- PR #184 merged this release checkpoint; it documents Main #677 and ABE #611.
+- Open PR #183: [Privacy-safe after-sales cost breakdown export](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/183). It is not merged.
+- Open PR #185: [Fix UTF-8 BOM regression assertion for after-sales export](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/185). It is based on PR #183's feature branch and includes the cost-breakdown change plus the corrected test. Do not merge until its complete Windows matrix succeeds.
+- Product code and production keys have not been changed on main in this checkpoint.
+
+## PR #183 candidate failure and root cause
+
+- Mainland Windows candidate run [#679](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47469227521): **47/48 jobs succeeded; 1 failed**. The sole failed job is returns assistant job [145513514483](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47469227521/job/145513514483). The package aggregation job was skipped; its partial per-product artifacts are candidate artifacts only, not a customer package.
+- Exact test output: `tests/test_mainland_xianyu_returns.py::test_cost_breakdown_groups_amounts_and_excludes_case_identifiers` failed at line 474, `assert raw.startswith(b"\\\\xef\\\\xbb\\\\xbf")`. The fixture expected literal backslash characters rather than the three UTF-8 BOM bytes. Actual exported file correctly began with bytes `EF BB BF`; this is a regression-test typo, not a product exporter defect.
+- Test result on Windows: **170 passed, 1 failed**. No product code was weakened to make the test pass.
+
+## Corrective PR #185
+
+- Branch: `fix/returns-cost-breakdown-bom-test-20261205`.
+- Commit: `2dc854a68d2a7f1cf7ca88303ce679789764ca3f`.
+- Only correction: change the test assertion to a real byte literal `b"\\xef\\xbb\\xbf"`; CSV export implementation remains unchanged.
+- PR #185 Mainland Windows run [#681](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47514196018) was **queued at the time of this checkpoint**. No test or full matrix result is claimed yet.
+
+## Latest verified main customer package (Mainland Windows #677)
+
+- Main Mainland Windows [#677](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820): **48/48 jobs succeeded** on product commit `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`.
+- Customer package artifact [15836365664](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15836365664); manifest [15837050367](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47322582820/artifacts/15837050367).
+- All eight group ZIPs passed CRC; all 37 chunks matched manifest byte counts and SHA256. Reassembled inner customer ZIP: **774,740,801 bytes**, SHA256 `446818e870a94e0c90d373e16ef88a2fa4b5baf01b3f75aeade544aa85b3192b`; ZIP CRC passed; 100 entries (98 files, 2 directories), **47 EXEs and 47 product manuals**.
+- Package timestamp: 2026-12-04 19:13:46/48 China Standard Time. Package README, `套餐说明.txt`, and `分类套餐目录.md` were inspected.
+- Bundles: A Office Efficiency 5 / suggested ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F 46 business apps + toolbox launcher / ¥39.9. Prices are unvalidated suggestions, not confirmed sales.
+- The 774,961,677-byte outer artifact exceeded the connector's 512 MiB download limit. The eight group ZIPs and manifest were downloaded; the exact inner ZIP was reassembled and verified. Do not claim the oversized outer artifact itself was downloaded.
+- Main #677 package includes the merged PR #182 follow-up-window feature, but **does not include PR #183/#185 cost-breakdown export**.
+
+## Latest Autonomous Business Engine
+
+- Main ABE run [#612](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47469206123): build and deploy **2/2 succeeded** on main HEAD `a95446e83fec124221ccd7eee381ff82bf392016`.
+- A newer scheduled ABE run [#613](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47496066126) completed successfully; see its run and artifact records. This does not rebuild Windows EXEs.
+
+## Release blockers
+
+- `src/license.py` embedded Ed25519 public-key DER SHA256: `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem` DER SHA256: `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- The mismatch remains unresolved. No private key was accessed, requested, uploaded, guessed, generated, replaced or rotated.
+- Genuine Windows GUI acceptance, seller-key match, license issue/activation, close/restart re-verification and data/backup workflow acceptance remain incomplete.
+- **Release status: PENDING FINAL ACCEPTANCE.** Do not represent the technically verified Main #677 package as fully accepted or ready to list until the seller-key and real Windows GUI/license gates pass.
+
+---
+
 # Latest checkpoint — 2026-12-05 (PR #182 merged; Main Windows #677 and ABE #611 verified)
 
 > Main HEAD: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`. PR #182 is merged. The current main Windows package is technically verified and remains **PENDING FINAL ACCEPTANCE** because the production seller public keys still mismatch and genuine interactive Windows GUI/license activation/restart acceptance is not complete.

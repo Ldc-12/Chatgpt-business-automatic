@@ -433,3 +433,56 @@ def test_custom_followup_window_is_inclusive_and_validated(tmp_path):
 def test_custom_followup_window_rejects_invalid_values(days):
     with pytest.raises(ValueError, match="0 到 365"):
         module.case_risk(sample(), as_of=date(2026, 12, 4), due_soon_days=days)
+
+
+def test_cost_breakdown_groups_amounts_and_excludes_case_identifiers(tmp_path):
+    rows = [
+        sample(**{
+            "记录编号": "XY-R-A", "订单编号": "ORDER-SECRET-A",
+            "售后类型": "退货退款", "责任归属": "卖家",
+            "实际退款金额(元)": "60", "补偿金额(元)": "5",
+            "退货运费(元)": "8", "运费承担方": "卖家",
+        }),
+        sample(**{
+            "记录编号": "XY-R-B", "订单编号": "ORDER-SECRET-B",
+            "售后类型": "退货退款", "责任归属": "卖家",
+            "实际退款金额(元)": "20", "补偿金额(元)": "0",
+            "退货运费(元)": "9", "运费承担方": "买家",
+        }),
+        sample(**{
+            "记录编号": "XY-R-C", "订单编号": "ORDER-SECRET-C",
+            "售后类型": "仅退款", "责任归属": "买家",
+            "实际退款金额(元)": "10", "补偿金额(元)": "2",
+            "退货运费(元)": "0", "运费承担方": "不涉及",
+        }),
+    ]
+    groups = module.after_sales_cost_breakdown(rows)
+    assert len(groups) == 2
+    seller = next(row for row in groups if row["责任归属"] == "卖家")
+    assert seller["案件数"] == 2
+    assert seller["实际退款金额(元)"] == "80.00"
+    assert seller["补偿金额(元)"] == "5.00"
+    assert seller["卖家承担退货运费(元)"] == "8.00"
+    assert seller["已登记售后支出(元)"] == "93.00"
+
+    store = module.ReturnFollowupStore(tmp_path / "returns.json")
+    store.rows = rows
+    output = tmp_path / "cost-breakdown.csv"
+    assert store.export_cost_breakdown_csv(output) == 2
+    raw = output.read_bytes()
+    assert raw.startswith(b"\\xef\\xbb\\xbf")
+    text = raw.decode("utf-8-sig")
+    assert "ORDER-SECRET" not in text
+    assert "XY-R-" not in text
+    assert "93.00" in text
+
+
+def test_cost_breakdown_export_writes_header_for_empty_ledger(tmp_path):
+    store = module.ReturnFollowupStore(tmp_path / "empty.json")
+    output = tmp_path / "empty-breakdown.csv"
+    assert store.export_cost_breakdown_csv(output) == 0
+    with output.open("r", encoding="utf-8-sig", newline="") as handle:
+        assert next(csv.reader(handle)) == [
+            "售后类型", "责任归属", "案件数", "实际退款金额(元)",
+            "补偿金额(元)", "卖家承担退货运费(元)", "已登记售后支出(元)",
+        ]

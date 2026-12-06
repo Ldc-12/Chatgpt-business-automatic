@@ -3136,3 +3136,14 @@ py tools/export_license_public_key.py --private-key "C:\你的私钥路径\selle
 - Build job #140490363702: **1,024 tests passed in 14.03s**; market/source status `status: live`, `error: null`; product and Xianyu factories completed.
 - Pages artifact [15195710433](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/45994499215/artifacts/15195710433): 46,398 bytes; SHA256 `db12f9e275c532e98c7c69fec8a3daeb6cce6c4a5932454617d37812a1752df6`. Downloaded ZIP CRC passed; internal TAR is 307,200 bytes, SHA256 `6b8a05060251aa8209bf090bf34970501d5920242cd4a1af9c586d10f4d9fd43`, with 198 entries (17 `product.json` and 12 `listing.txt` files). Deploy job #140490657621 succeeded.
 - This was a documentation-only follow-up run; the current product-code build and customer package remain Main #589 / commit `55c337cf53e4dae32f64a58d5751f6970209e3c8`.
+
+
+### Post-merge verification — 2026-12-06
+
+- PR #187 merge commit: `bc529df6d4f439588fe46929206d172a73532819`.
+- Post-merge Autonomous Business Engine [run #617](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513090): **2/2 succeeded**. Full suite: **1,194 passed in 6.72s**. Pages artifact `15986305154`, 46,385 bytes, uploaded ZIP SHA256 `6d3888b8ab3da8b7f9e552e26f3bf3f5b4d269ca749f95c5741122cb96644b50`.
+- Post-merge Mainland Windows [run #683](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070) was still running at the latest inspection: 47 jobs listed, 20 succeeded, 7 in progress, 20 queued, no failures yet. No post-merge customer-package artifact was available at that point.
+- Separate manual-numbering PR [#189](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/189) is open. It fixes the duplicated section-seven heading in the Xianyu returns manual and adds a sequential section-number regression test. Its Mainland Windows [run #684](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645578018) was queued/running at inspection; do not merge until the complete matrix passes.
+- Release-ledger PR [#188](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/188) contains this checkpoint documentation and remains unmerged.
+- Current open PR count: **2 (#188 and #189)**.
+- The verified PR #682 ZIP is available only as a pre-merge candidate build; it is not a post-merge main artifact. Do not describe it as the latest main build.

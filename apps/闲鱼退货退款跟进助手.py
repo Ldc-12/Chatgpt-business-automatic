@@ -37,6 +37,7 @@ class App:
             ("导入 CSV", self.import_csv),
             ("导出全部 CSV", self.export_csv),
             ("售后汇总", self.summary),
+            ("导出售后费用分组", self.export_cost_breakdown),
             ("导出 3 日内跟进", self.export_actions),
             ("备份", self.backup),
             ("恢复备份", self.restore),
@@ -299,6 +300,24 @@ class App:
             f"补偿：¥{report['补偿合计(元)']}\n"
             f"卖家承担退货运费：¥{report['卖家承担退货运费(元)']}\n"
             f"已登记售后支出：¥{report['已登记售后支出(元)']}\n\n{counts}",
+        )
+
+    def export_cost_breakdown(self):
+        path = filedialog.asksaveasfilename(
+            title="导出售后费用分组汇总",
+            defaultextension=".csv",
+            filetypes=[("CSV 文件", "*.csv")],
+        )
+        if not path:
+            return
+        try:
+            groups = self.store.export_cost_breakdown_csv(path)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("导出失败", str(exc))
+            return
+        messagebox.showinfo(
+            "导出完成",
+            f"已导出 {groups} 个分组。报表仅含售后类型、责任归属和汇总金额，不含订单编号及运单号。",
         )
 
     def backup(self):

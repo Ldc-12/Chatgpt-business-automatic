@@ -1,3 +1,55 @@
+# Latest checkpoint — 2026-12-06 (PR #187 merged; PR candidate Main #682 independently inspected)
+
+> Current main HEAD: `bc529df6d4f439588fe46929206d172a73532819`. PR #187 is merged. The latest **main** Mainland Windows run before the fix was #681 and failed only the historical-date fixture in the Xianyu returns assistant; PR run #682 then passed all 48 jobs with the fixed fixture. The PR #682 package has been independently reassembled and verified, but it remains a **PR-built candidate artifact**, not a post-merge main artifact. A fresh post-merge main build is still required. Release remains **PENDING FINAL ACCEPTANCE** because seller public-key mismatch and real Windows activation/GUI acceptance remain unresolved.
+
+## 2026-12-06 repository checkpoint
+
+- Main HEAD: `bc529df6d4f439588fe46929206d172a73532819` — merge commit for PR #187.
+- Latest open PR count at checkpoint: **0**.
+- PR [#187 — Fix historical dates in custom follow-up regression fixture](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/187) merged successfully by squash; resulting main commit `bc529df6d4f439588fe46929206d172a73532819`.
+- The PR changes only the fixed-date regression fixture: it pins each sample's buyer-return date to `today - 1 day`. Product validation remains unchanged.
+
+## Failure diagnosis and repair
+
+- Mainland Windows EXE [run #681](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47598051763) failed at job `145919600717`, product `xianyu-returns`: **170 passed, 1 failed**.
+- Autonomous Business Engine [run #615](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47598051791) and scheduled [run #616](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47623805238) each failed at the full `python -m pytest -q` step: **1,193 passed, 1 failed**.
+- Root cause from the logs: `test_custom_followup_window_is_inclusive_and_validated` used `as_of=2026-12-04`, but the helper `sample()` supplied a buyer-return date of `2026-12-05`. Correct production validation rejected that future date with `ValueError: 买家寄回日期不能晚于今天`. This was a nondeterministic historical test fixture, not a reason to weaken product validation.
+- PR [#187](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/187) explicitly sets the three test rows' buyer-return date to the day before the fixed `today`.
+- PR Mainland Windows [run #682](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47598133189): **48/48 jobs succeeded**, with no failed jobs. This includes the corrected Xianyu returns product test/build and the customer package workflow. Code scanning [run #85](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47598139476) succeeded.
+- The PR #187 run is the validated candidate build. A post-merge main build has not yet been observed at this checkpoint; do not relabel the PR artifacts as a main release.
+
+## PR #187 candidate customer package — independently reassembled
+
+- Customer package artifact ID: `15965658034` (PR run #682).
+- Manifest artifact ID: `15966152513`.
+- Eight group artifacts, IDs: `15965678085`, `15965922987`, `15965658120`, `15965513540`, `15965488959`, `15965758616`, `15965992913`, `15966132705`.
+- The monolithic customer ZIP exceeds the connector's 512 MiB download cap, so all eight smaller group ZIPs were downloaded separately. All 8 group ZIP CRC checks passed; all 37 parts matched manifest byte counts and SHA256 values.
+- Reassembled inner ZIP: **774,748,931 bytes**, SHA256 `e6162c290fafc01700b767109f4bb4d738dfe8514abcb01d8fc9f73ce33869f6`. SHA256 and byte count match the downloaded manifest exactly; full ZIP CRC passed.
+- ZIP inventory: **100 entries**, 98 files, 2 directories; **47 EXE files** and **47 product manuals**. There is one additional manual-index README, so the archive contains 48 Markdown files in total.
+- All ZIP entry timestamps: **2026-12-06 02:30:50 UTC (2026-12-06 10:30:50 China Standard Time)**.
+- Manifest inspection reports 47 EXEs, 47 manuals, 6 bundles and CRC passed. Bundle catalog: A Office Efficiency 5 / suggested ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Trading 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F All-series 46 business tools + toolbox launcher / ¥39.9. Suggested prices are not verified sales prices.
+- Independently verified local reassembly: `/mnt/data/PR187-mainland-phase1-customer-package-verified.zip`. This is a PR candidate package, not the post-merge main artifact.
+
+## Latest workflow state at checkpoint
+
+- Main Mainland Windows #681: failed only the Xianyu returns fixture job; package job skipped.
+- PR Mainland Windows #682: 48/48 jobs succeeded; PR candidate package produced.
+- Main Windows EXE Build #380: 2/2 succeeded — [run #47598051760](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47598051760).
+- ABE #615 and #616: failed on the same historical-date test fixture; fixed by PR #187. A post-merge ABE success has not yet been observed.
+- Latest earlier successful ABE run before the failing commit: [#614](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47565944681).
+- The separate Windows EXE workflow is not a substitute for the 47-product Mainland matrix.
+
+## Production licensing and release gate
+
+- `src/license.py` still embeds the original Ed25519 public key whose DER SHA256 is `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem` still has DER SHA256 `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- Mismatch unresolved. No seller private key was accessed, uploaded, guessed, generated, replaced or rotated.
+- The seller must export only the public PEM or SHA256 fingerprint from the original private key on a trusted Windows computer using `tools/export_license_public_key.py`; never send the private key.
+- Genuine Windows license issue/activation, close/restart re-verification, and GUI/data workflow acceptance remain incomplete.
+- **Release status: PENDING FINAL ACCEPTANCE.** The PR candidate package is technically built and independently verified, but the post-merge main package and genuine Windows licensing acceptance remain outstanding. Do not represent the suite as fully sale-ready.
+
+---
+
 # Latest checkpoint — 2026-12-05 (PR #182 merged; Main Windows #677 and ABE #611 verified)
 
 > Main HEAD: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`. PR #182 is merged. The current main Windows package is technically verified and remains **PENDING FINAL ACCEPTANCE** because the production seller public keys still mismatch and genuine interactive Windows GUI/license activation/restart acceptance is not complete.

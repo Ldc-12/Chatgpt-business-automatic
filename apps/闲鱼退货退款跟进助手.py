@@ -310,14 +310,27 @@ class App:
         )
         if not path:
             return
+        start_date = simpledialog.askstring(
+            "统计开始日期", "申请日期起始 YYYY-MM-DD（留空不限）", parent=self.root,
+        )
+        if start_date is None:
+            return
+        end_date = simpledialog.askstring(
+            "统计结束日期", "申请日期结束 YYYY-MM-DD（留空不限，包含当天）",
+            parent=self.root,
+        )
+        if end_date is None:
+            return
         try:
-            groups = self.store.export_cost_breakdown_csv(path)
+            groups = self.store.export_cost_breakdown_csv(
+                path, start_date=start_date.strip(), end_date=end_date.strip()
+            )
         except (OSError, ValueError) as exc:
             messagebox.showerror("导出失败", str(exc))
             return
         messagebox.showinfo(
             "导出完成",
-            f"已导出 {groups} 个分组。报表仅含售后类型、责任归属和汇总金额，不含订单编号及运单号。",
+            f"已导出 {groups} 个分组（按申请日期筛选）。报表仅含售后类型、责任归属和汇总金额，不含订单编号及运单号。",
         )
 
     def backup(self):

@@ -23,6 +23,14 @@
 - Scheduled Autonomous Business Engine [#618](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47698451147): build and deploy both succeeded (2/2); Pages artifact [16007906690](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47698451147/artifacts/16007906690), 46,392 bytes, digest `sha256:610ebd400d14d3a31b0a747887c1dce3878685c109b849a6b4dba5dbc1afdd0d`. This artifact is a Pages deployment bundle, not a Windows customer package.
 - Independent Windows EXE Build #378 previously completed 2/2; it is not the 47-product package workflow.
 
+
+## PR #193 first candidate build regression
+
+- Initial PR Mainland Windows run [#689](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47810142061) started 30 jobs. Profit assistant job `146598106906` failed: 151 passed, 1 failed.
+- Failure was in the newly added invalid-encoding test fixture, not in the bounded-read implementation: the fixture wrote literal backslash characters instead of invalid UTF-8 bytes, so CSV header validation ran first.
+- Corrected the fixture to write actual bytes `bytes([0xFF, 0xFE, 0xFA])` in commit `9dc0780d38fe37994b7ea4af60b2fc24d76b0dad`.
+- As of this checkpoint no workflow run for the corrected head commit is visible. PR #193 remains open and must not be merged until a new complete Windows matrix passes. Do not claim the candidate has passed.
+
 ## Release blockers
 
 - Embedded Ed25519 public key in `src/license.py`: DER SHA256 `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.

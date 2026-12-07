@@ -1,3 +1,46 @@
+# Latest checkpoint — 2026-12-07 (PR #189 merged; post-merge regression found; PRs #190/#191 in progress)
+
+> Current main HEAD: `75a5fdbb273163ae8dc518f31586ac400c832ae7` (PR #189 merge commit). **PENDING FINAL ACCEPTANCE.** The last successful main package is from the parent commit `bc529df6d4f439588fe46929206d172a73532819`; it is explicitly not a post-merge package for the current main. Post-merge Main Windows #477344 and ABE #477344 both failed one deterministic-date fixture test. Do not distribute the older package as the current main release.
+
+## Repository and PR state
+
+- PR [#189 — Fix Xianyu returns manual section numbering](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/189) merged as `75a5fdbb273163ae8dc518f31586ac400c832ae7`.
+- PR #189 candidate Mainland Windows [#47645578018](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645578018) completed successfully. The change corrects the repeated “七、备份与恢复” heading and adds a sequential section-number regression assertion.
+- Current open product PRs: [#190 — date-range filtering for after-sales cost reports](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/190) and [#191 — fixed-date fixture chronology repair](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/191). PR #188's stale checkpoint branch was closed without merging.
+- PR #190 adds inclusive application-date start/end filtering to the Xianyu returns cost breakdown; blank boundaries mean unbounded. It validates YYYY-MM-DD and reversed ranges, preserves the existing CSV schema and privacy-safe aggregate output, and updates the Chinese manual. Candidate Windows run [#47734836432](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47734836432) was queued at this checkpoint; not yet verified.
+- PR #191 fixes a test-fixture chronology defect only. The fixed-as-of test used `as_of=2026-12-04`, a dynamically generated application date of 2026-12-04 and a fixed buyer-return date of 2026-12-03. The test now pins application date to 2026-12-02 and buyer-return date to 2026-12-03 for all three samples. Product validation is unchanged. PR candidate workflow had not yet appeared at this checkpoint.
+
+## Latest main workflow status after PR #189
+
+- Main Mainland Windows [#47734447223](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47734447223): **failed** in the Xianyu returns assistant regression-test job `146351093185`. Log result: `1 failed, 171 passed`; failure `test_custom_followup_window_is_inclusive_and_validated`, raised `买家寄回日期不能早于申请日期`. The failure is in the fixed-date test fixture, not the product date validator.
+- Autonomous Business Engine [#47734447202](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47734447202): **failed** in build job `146351092269`; `1,194 passed, 1 failed`, same test and same chronology mismatch. The log was inspected; no product logic was relaxed.
+- PR #191 is the isolated repair. Do not merge until its full Windows matrix and ABE/test checks pass, then require a fresh successful main run.
+
+## Last successful pre-merge main package — historical reference only
+
+- Parent-main Mainland Windows [#47645513070](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070): workflow conclusion success. Its first-page job list contained 30 completed successful jobs; workflow-level conclusion was success. This run predates PR #189 merge and is not the current-main release.
+- Customer artifact [15985918548](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070/artifacts/15985918548), size 774,959,658 bytes; manifest artifact [15985938473](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070/artifacts/15985938473), size 5,093 bytes, digest `sha256:69bae5dc9e260536fb810071d89b750f2d0863c82b881f09a4fdb4a40efe9425`.
+- The manifest ZIP was downloaded and inspected. It specifies inner ZIP size **774,737,998 bytes**, SHA256 `854e51892b5b237f6c7094a9fa8fd9733e9b42608765fccaf3b1ebd7d82bff49`, ZIP CRC passed, 100 entries / 98 files / 2 directories, **47 EXEs and 47 product manuals**.
+- All 8 group artifacts were downloaded and ZIP CRC checked. Correct artifact IDs: group-01 `15986008204`; group-02 `15985764312`; group-03 `15985774134`; group-04 `15986216222`; group-05 `15985259169`; group-06 `15986266164`; group-07 `15985319291`; group-08 `15986530844`. All **37** part sizes and SHA256 values matched the manifest. Reassembled inner ZIP was exactly 774,737,998 bytes and SHA256 matched exactly; its CRC passed.
+- ZIP timestamps: `2026-12-06 11:51:24–11:51:26 UTC`. Actual archive inspection found 47 EXEs, 47 product manuals, 100 entries, 98 files and 2 directories.
+- Inspected bundle descriptions: A Office Efficiency 5 / suggested ¥29.9; B Store Operations 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal Affairs 3 / ¥19.9; F full bundle 46 business tools + toolbox launcher / ¥39.9. Prices are unvalidated suggestions, not confirmed transactions.
+- Important download correction during inspection: initial attempted group IDs for groups 02, 05 and 08 were not the correct artifact IDs. Correct artifacts listed above were re-downloaded; all 37 manifest part hashes then matched. Do not use the earlier incorrect group downloads.
+- The oversized top-level customer artifact (774,959,658 bytes) was not directly downloaded because it exceeds the connector's 512 MiB download limit. The inner customer ZIP was independently reassembled from all eight group artifacts and verified against the manifest. Do not claim the outer artifact ZIP was downloaded.
+
+## ABE latest completed pre-merge success
+
+- ABE [#47645513090](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513090): build and deploy jobs both succeeded. This run was on parent main commit `bc529df6d4f439588fe46929206d172a73532819`, before PR #189 merged. The post-merge ABE #47734447202 failed as described above; it supersedes this successful run for current status.
+
+## Remaining release blockers
+
+- Embedded Ed25519 public-key DER SHA256 in `src/license.py`: `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- Configured public-key DER SHA256 in `config/mainland_license_public_key.pem`: `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- The mismatch remains documented and unresolved. No seller private key was accessed, requested, uploaded, created, guessed, replaced or rotated.
+- Real Windows GUI/use-flow acceptance, seller-key match, real issue/activate test, close/restart verification and data/backup workflow acceptance remain incomplete. Frozen EXE self-test is not interactive GUI acceptance.
+- **Release status: PENDING FINAL ACCEPTANCE.** The pre-merge package above is historical and must not be presented as a current post-merge package.
+
+---
+
 # Latest checkpoint — 2026-12-05 (PR #182 merged; Main Windows #677 and ABE #611 verified)
 
 > Main HEAD: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`. PR #182 is merged. The current main Windows package is technically verified and remains **PENDING FINAL ACCEPTANCE** because the production seller public keys still mismatch and genuine interactive Windows GUI/license activation/restart acceptance is not complete.

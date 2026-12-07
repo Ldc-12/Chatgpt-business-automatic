@@ -408,16 +408,19 @@ def test_custom_followup_window_is_inclusive_and_validated(tmp_path):
     today = date(2026, 12, 4)
     due_in_7 = sample(**{
         "记录编号": "XY-R-7D", "订单编号": "ORDER-7D",
+        "申请日期": (today - timedelta(days=2)).isoformat(),
         "买家寄回日期": (today - timedelta(days=1)).isoformat(),
         "处理截止日期": (today + timedelta(days=7)).isoformat(),
     })
     due_in_8 = sample(**{
         "记录编号": "XY-R-8D", "订单编号": "ORDER-8D",
+        "申请日期": (today - timedelta(days=2)).isoformat(),
         "买家寄回日期": (today - timedelta(days=1)).isoformat(),
         "处理截止日期": (today + timedelta(days=8)).isoformat(),
     })
     overdue = sample(**{
         "记录编号": "XY-R-LATE", "订单编号": "ORDER-LATE",
+        "申请日期": (today - timedelta(days=2)).isoformat(),
         "买家寄回日期": (today - timedelta(days=1)).isoformat(),
         "处理截止日期": (today - timedelta(days=1)).isoformat(),
     })

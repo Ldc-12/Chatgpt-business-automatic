@@ -1,6 +1,8 @@
 import csv
 import json
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -490,3 +492,13 @@ def test_cost_breakdown_export_writes_header_for_empty_ledger(tmp_path):
             "售后类型", "责任归属", "案件数", "实际退款金额(元)",
             "补偿金额(元)", "卖家承担退货运费(元)", "已登记售后支出(元)",
         ]
+
+
+def test_user_manual_section_numbers_are_sequential():
+    manual = (
+        Path(__file__).resolve().parents[1]
+        / "docs" / "manuals" / "31-闲鱼退货退款跟进助手-用户说明书.md"
+    )
+    content = manual.read_text(encoding="utf-8")
+    section_numbers = re.findall(r"^## (一|二|三|四|五|六|七|八|九|十|十一)、", content, re.MULTILINE)
+    assert section_numbers == ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一"]

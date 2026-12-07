@@ -17,6 +17,8 @@ BACKUP_FORMAT = "mainland-xianyu-order-profit-backup"
 VERSION = 1
 MAX_NUMERIC_ABS = Decimal("1000000000")
 MAX_NUMERIC_TEXT_LENGTH = 64
+MAX_CSV_BYTES = 50 * 1024 * 1024
+MAX_CSV_ROWS = 100000
 STATUSES = ("交易中", "已完成", "售后中", "已退款", "已关闭")
 FIELDS = (
     "记录编号", "订单编号", "成交日期", "商品/SKU", "买家备注",
@@ -281,22 +283,34 @@ class OrderStore:
         self.rows = updated
 
     def import_csv(self, path):
+        source = Path(path)
+        if source.stat().st_size > MAX_CSV_BYTES:
+            raise ValueError("CSV 文件超过 50 MiB 安全上限")
+        # Bound the actual read too: the file could grow after stat() and before
+        # open(), so never decode an unbounded CSV payload.
+        with source.open("rb") as handle:
+            raw = handle.read(MAX_CSV_BYTES + 1)
+        if len(raw) > MAX_CSV_BYTES:
+            raise ValueError("CSV 文件超过 50 MiB 安全上限")
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("CSV 文件必须使用 UTF-8 或 UTF-8 BOM 编码") from exc
         incoming = []
-        with open(path, encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames != list(FIELDS):
-                raise ValueError("CSV 表头必须与软件导出的字段和顺序完全一致")
-            for line, row in enumerate(reader, start=2):
-                if None in row:
-                    raise ValueError(f"第 {line} 行包含多余字段")
-                if not any(str(value or "").strip() for value in row.values()):
-                    continue
-                try:
-                    incoming.append(normalize_order_row(row))
-                except ValueError as exc:
-                    raise ValueError(f"第 {line} 行：{exc}") from exc
-                if len(incoming) > 100000:
-                    raise ValueError("单次最多导入 100000 条订单记录")
+        reader = csv.DictReader(io.StringIO(text, newline=""))
+        if reader.fieldnames != list(FIELDS):
+            raise ValueError("CSV 表头必须与软件导出的字段和顺序完全一致")
+        for line, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"第 {line} 行包含多余字段")
+            if not any(str(value or "").strip() for value in row.values()):
+                continue
+            try:
+                incoming.append(normalize_order_row(row))
+            except ValueError as exc:
+                raise ValueError(f"第 {line} 行：{exc}") from exc
+            if len(incoming) > MAX_CSV_ROWS:
+                raise ValueError("单次最多导入 100000 条订单记录")
         self.validate_rows(incoming)
         existing = {row["记录编号"] for row in self.rows}
         duplicates = existing.intersection(row["记录编号"] for row in incoming)

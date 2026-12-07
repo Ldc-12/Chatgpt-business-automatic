@@ -502,3 +502,53 @@ def test_user_manual_section_numbers_are_sequential():
     content = manual.read_text(encoding="utf-8")
     section_numbers = re.findall(r"^## (一|二|三|四|五|六|七|八|九|十|十一)、", content, re.MULTILINE)
     assert section_numbers == ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一"]
+
+
+def test_cost_breakdown_date_range_is_inclusive_and_excludes_private_identifiers(tmp_path):
+    first = sample(**{
+        "记录编号": "XY-R-FIRST", "订单编号": "ORDER-FIRST",
+        "申请日期": "2026-12-01", "买家寄回日期": "2026-12-02",
+    })
+    last = sample(**{
+        "记录编号": "XY-R-LAST", "订单编号": "ORDER-LAST",
+        "申请日期": "2026-12-03", "买家寄回日期": "2026-12-04",
+    })
+    outside = sample(**{
+        "记录编号": "XY-R-OUT", "订单编号": "ORDER-OUT",
+        "申请日期": "2026-12-04", "买家寄回日期": "2026-12-05",
+    })
+    rows = [first, last, outside]
+    groups = module.after_sales_cost_breakdown(
+        rows, start_date="2026-12-01", end_date="2026-12-03"
+    )
+    assert sum(row["案件数"] for row in groups) == 2
+
+    store = module.ReturnFollowupStore(tmp_path / "returns.json")
+    store.rows = rows
+    output = tmp_path / "range.csv"
+    assert store.export_cost_breakdown_csv(
+        output, start_date="2026-12-01", end_date="2026-12-03"
+    ) == len(groups)
+    content = output.read_text(encoding="utf-8-sig")
+    assert "ORDER-" not in content
+    assert "XY-R-" not in content
+
+
+@pytest.mark.parametrize(
+    "start,end,message",
+    [
+        ("2026/12/01", "2026-12-03", "YYYY-MM-DD"),
+        ("2026-12-01", "2026/12/03", "YYYY-MM-DD"),
+        ("2026-12-04", "2026-12-03", "不能晚于"),
+    ],
+)
+def test_cost_breakdown_rejects_invalid_date_ranges_without_overwriting(
+    tmp_path, start, end, message
+):
+    store = module.ReturnFollowupStore(tmp_path / "returns.json")
+    store.rows = [sample()]
+    output = tmp_path / "existing.csv"
+    output.write_text("keep-me", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        store.export_cost_breakdown_csv(output, start_date=start, end_date=end)
+    assert output.read_text(encoding="utf-8") == "keep-me"

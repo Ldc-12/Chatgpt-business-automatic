@@ -239,7 +239,7 @@ def test_csv_import_rejects_non_utf8_atomically(tmp_path):
     store.add(sample())
     before = list(store.rows)
     invalid = tmp_path / "invalid-encoding.csv"
-    invalid.write_bytes(b"\\xff\\xfe\\xfa")
+    invalid.write_bytes(bytes([0xFF, 0xFE, 0xFA]))
     with pytest.raises(ValueError, match="UTF-8"):
         store.import_csv(invalid)
     assert store.rows == before

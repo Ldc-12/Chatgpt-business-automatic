@@ -1,3 +1,37 @@
+# Latest checkpoint — 2026-12-07 (PR #189 merged; PR #190/#191/#192 open; PR #193 added)
+
+> Main HEAD at checkpoint: `75a5fdbb273163ae8dc518f31586ac400c832ae7`. Release remains **PENDING FINAL ACCEPTANCE**. This checkpoint records verified CI state and a new bounded-import candidate; it does not claim that PR #193 has passed or that a new package was produced from it.
+
+## Current repository and open PRs
+
+- Main HEAD: `75a5fdbb273163ae8dc518f31586ac400c832ae7` (PR #189 manual numbering fix merged).
+- Open PRs at this checkpoint: #190 (after-sales report date range), #191 (fixed-date test fixture chronology), #192 (release-record update), and newly opened #193 (bounded CSV import for profit ledger).
+- PR #193 head: `0ecc24052a01354de3dde020d6d96ba29a741720`; source commit `9e553556418ae637e9724959d70c5bcd3968a0f5`. Branch `fix/xianyu-profit-bounded-csv-import-20261207`.
+- PR #193 changes only `src/xianyu_profit.py` and `tests/test_mainland_xianyu_profit.py`: limits CSV input to 50 MiB both before and during binary read, decodes only UTF-8/UTF-8 BOM, preserves the existing 100,000-row cap, schema validation, duplicate detection and atomic all-or-nothing import. Added regression tests for oversized files and invalid UTF-8. JSON/CSV schema, backup format, product ID and production public keys are unchanged.
+- PR #193 has no Actions run visible yet for its head commit; do not merge until the full Mainland Windows matrix and relevant tests pass.
+
+## Latest completed main Windows workflow and package
+
+- Main Mainland Windows [#683](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070): completed successfully; 30/30 jobs succeeded, no failed jobs.
+- Workflow head SHA: `bc529df6d4f439588fe46929206d172a73532819`. PR #189 manual numbering fix was merged afterward as `75a5fdbb273163ae8dc518f31586ac400c832ae7`; therefore #683 is the parent build and is not a post-PR-189 build.
+- Customer package artifact [15985918548](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47645513070/artifacts/15985918548): 774,959,658 bytes; GitHub artifact digest `sha256:cfbcfa16071ea1b3dc66435eef191b524589192d86a6bf2cdbb9c9e3db0e2687`.
+- The independent package verification recorded in PR #192 applies to the parent run #683 package, not a build from the current main HEAD after PR #189. Its manifest plus eight group ZIPs / 37 chunks were downloaded and reassembled; inner customer ZIP 774,740,801 bytes, SHA256 `446818e870a94e0c90d373e16ef88a2fa4b5baf01b3f75aeade544aa85b3192b`; CRC passed; 100 entries (98 files, 2 directories), 47 EXEs and 47 product manuals; 48 Markdown manual files including index README. Do not present it as post-PR-189 or post-PR-193.
+- Bundle structure and suggested prices are recorded in the prior checkpoint below; prices are unvalidated suggestions, not observed sales.
+
+## ABE and independent Windows utility workflow
+
+- Scheduled Autonomous Business Engine [#618](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47698451147): build and deploy both succeeded (2/2); Pages artifact [16007906690](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47698451147/artifacts/16007906690), 46,392 bytes, digest `sha256:610ebd400d14d3a31b0a747887c1dce3878685c109b849a6b4dba5dbc1afdd0d`. This artifact is a Pages deployment bundle, not a Windows customer package.
+- Independent Windows EXE Build #378 previously completed 2/2; it is not the 47-product package workflow.
+
+## Release blockers
+
+- Embedded Ed25519 public key in `src/license.py`: DER SHA256 `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`.
+- `config/mainland_license_public_key.pem`: DER SHA256 `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`.
+- Mismatch remains unresolved. No seller private key was accessed, requested, uploaded, generated, guessed, replaced or rotated.
+- Genuine Windows GUI activation, seller-key match and close/restart acceptance remain incomplete. **PENDING FINAL ACCEPTANCE**; do not market the package as fully accepted or activation-verified.
+
+---
+
 # Latest checkpoint — 2026-12-05 (PR #182 merged; Main Windows #677 and ABE #611 verified)
 
 > Main HEAD: `cf1859bb538fbf91156b1e378582ef8d6eb5ea28`. PR #182 is merged. The current main Windows package is technically verified and remains **PENDING FINAL ACCEPTANCE** because the production seller public keys still mismatch and genuine interactive Windows GUI/license activation/restart acceptance is not complete.

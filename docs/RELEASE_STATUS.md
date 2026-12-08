@@ -1,3 +1,17 @@
+# Follow-up — 2026-12-08 (PR #190 merged; latest Main #695 pending; PR #196 candidate running)
+
+- Product-code main HEAD: `1cff980c718d3196c8f21a20e9759c36edb086a1`, squash merge of PR [#190 — Add date-range filtering to Xianyu after-sales cost reports](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/190).
+- PR #190 candidate Mainland Windows [#688](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/47735079834): **30/30 jobs succeeded**, no failed jobs. The PR adds inclusive application-date start/end filters to the after-sales cost breakdown, permits either bound to be blank, rejects malformed dates or start-after-end, preserves an existing CSV on invalid input, keeps order IDs/tracking numbers out of aggregate output, and updates the Chinese manual. It also carries the deterministic fixed-date test fixture.
+- Post-merge main Mainland Windows [#695](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48049547190) was pending at the last check; no jobs or customer-package artifacts were yet returned. Earlier Main #693 was superseded/cancelled by the newer main push after 18/30 jobs had succeeded; its remaining jobs were cancelled, not failed. Do not call #693 a failed build or use its absent package as a release.
+- Separate Windows EXE Build [#382](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48049546996) was still in progress; this is not the 47-product customer package workflow.
+- PR #196 candidate Mainland Windows [#694](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48049269914) was still running at the last check: 3/30 jobs completed successfully, 15 in progress, 12 queued, zero failures. It reapplies the profit ledger's bounded 50 MiB/UTF-8 CSV import and atomic-failure tests on the post-PR #195 fixed-date main base. PR #196 remains unmerged.
+- Latest completed ABE remains [#622](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48048852607): build/deploy 2/2 succeeded, **1,195 tests passed in 5.09s**, Pages artifact [16163010464](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48048852607/artifacts/16163010464), 46,365 bytes, SHA256 `b168bca844b65e8bd7dc24c843b0892df06f0519c1021d691a2bac00706976e3`. This run includes PR #195's fixture repair but predates PR #190's after-sales report feature; it is not an ABE verification of PR #190.
+- Current open product PR: #196 only. PR #190 is merged; #191 duplicate closed; #193 superseded/closed; #195 merged. The documentation checkpoint PR #197 is also merged.
+- The latest independently reconstructed package remains PR candidate #691 (manifest SHA256 `85eed84e3fb178eadd5fd169a5a656b9a2f52741d3e382466c70ecd3e73a4346`, 774,752,921 bytes, 100 entries, 47 EXEs, 47 product manuals plus index README). It is a candidate from PR #195, not the post-PR #190 main release. Wait for Main #695's own customer package and independently inspect it before calling it the latest main release.
+- Authorization remains **PENDING FINAL ACCEPTANCE**. Production public-key mismatch and real Windows GUI/license issue/activate/restart acceptance are unchanged.
+
+---
+
 # Follow-up — 2026-12-08 (post-merge ABE #622 passed; Main #693 and PR #196 still running)
 
 - Main HEAD at the start of this follow-up: `40b8f6dc5187d6db49b3e6ab42a57b64763b3f8d` (docs-only merge of PR #194; product code remains PR #195 merge `7c71fd67b90fea79a649f9b4c331d53ba33a25b2`).

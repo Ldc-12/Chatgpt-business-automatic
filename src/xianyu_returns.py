@@ -291,11 +291,37 @@ def after_sales_summary(rows: list[dict], as_of: date | None = None) -> dict:
 
 
 
-def after_sales_cost_breakdown(rows: list[dict]) -> list[dict]:
-    """Aggregate seller-entered after-sales costs without exposing case identifiers."""
+def after_sales_cost_breakdown(
+    rows: list[dict], start_date: str | date | None = None,
+    end_date: str | date | None = None,
+) -> list[dict]:
+    """Aggregate costs for an inclusive application-date range."""
+    def parse_bound(value, label):
+        if value in (None, ""):
+            return None
+        if isinstance(value, date):
+            return value
+        try:
+            parsed = date.fromisoformat(str(value))
+        except ValueError as exc:
+            raise ValueError(f"{label}必须使用 YYYY-MM-DD") from exc
+        if parsed.isoformat() != str(value):
+            raise ValueError(f"{label}必须使用 YYYY-MM-DD")
+        return parsed
+
+    start = parse_bound(start_date, "统计开始日期")
+    end = parse_bound(end_date, "统计结束日期")
+    if start and end and start > end:
+        raise ValueError("统计开始日期不能晚于统计结束日期")
+
     grouped = {}
     for raw in rows:
         item = normalize_row(raw)
+        applied = date.fromisoformat(item["申请日期"])
+        if start and applied < start:
+            continue
+        if end and applied > end:
+            continue
         key = (item["售后类型"], item["责任归属"])
         bucket = grouped.setdefault(key, {
             "案件数": 0,
@@ -541,7 +567,7 @@ class ReturnFollowupStore:
         _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
         return len(cases)
 
-    def export_cost_breakdown_csv(self, path):
+    def export_cost_breakdown_csv(self, path, start_date=None, end_date=None):
         fields = (
             "售后类型", "责任归属", "案件数", "实际退款金额(元)",
             "补偿金额(元)", "卖家承担退货运费(元)", "已登记售后支出(元)",
@@ -549,7 +575,7 @@ class ReturnFollowupStore:
         buffer = io.StringIO(newline="")
         writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
         writer.writeheader()
-        rows = after_sales_cost_breakdown(self.rows)
+        rows = after_sales_cost_breakdown(self.rows, start_date, end_date)
         for row in rows:
             writer.writerow(row)
         _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))

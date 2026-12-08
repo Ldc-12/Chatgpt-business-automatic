@@ -1,3 +1,15 @@
+# Follow-up — 2026-12-08 (post-merge ABE #622 passed; Main #693 and PR #196 still running)
+
+- Main HEAD at the start of this follow-up: `40b8f6dc5187d6db49b3e6ab42a57b64763b3f8d` (docs-only merge of PR #194; product code remains PR #195 merge `7c71fd67b90fea79a649f9b4c331d53ba33a25b2`).
+- Post-merge ABE [#622](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48048852607): build/deploy **2/2 succeeded**; pytest **1,195 passed in 5.09s**; business, product and Xianyu factories succeeded. Pages artifact [16163010464](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48048852607/artifacts/16163010464), 46,365 bytes, SHA256 `b168bca844b65e8bd7dc24c843b0892df06f0519c1021d691a2bac00706976e3`.
+- Main Mainland Windows [#693](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48048852551): last checked 9/30 jobs completed successfully, 7 in progress, 14 queued, zero failures; no customer-package or manifest artifact existed at that check. Do not treat candidate #691 as the post-merge main release.
+- Rebased profit CSV candidate PR [#196](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/196) was created from main after PR #195 and PR #194; it reapplies bounded 50 MiB/UTF-8 CSV import and atomic-failure tests. Mainland Windows [#694](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48049269914) was queued at last check (30 jobs, zero results yet). PR #193 was closed as superseded by #196; no profit CSV change has been merged.
+- Remaining open PRs at this checkpoint: #190 (after-sales report date range) and #196 (profit CSV import). PR #191 and #193 were closed as duplicates/superseded; PR #192 was closed as an outdated release-ledger duplicate; PR #194 is merged.
+- The most recent independently reconstructed customer package remains PR candidate #691 (see prior checkpoint). Main #693 must finish and its own package must be downloaded/reconstructed/verified before it can be called the latest main release.
+- Authorization remains **PENDING FINAL ACCEPTANCE**; the production public-key mismatch and real Windows GUI/license activation/restart acceptance are unchanged.
+
+---
+
 # Latest checkpoint — 2026-12-08 (PR #195 merged; candidate Main Windows #691 verified; main #693 / ABE #622 queued)
 
 > Current main HEAD: `7c71fd67b90fea79a649f9b4c331d53ba33a25b2`. The release remains **PENDING FINAL ACCEPTANCE**: Windows candidate and package integrity are verified, but the post-merge main build is queued and genuine seller-key/interactive Windows activation acceptance is incomplete.

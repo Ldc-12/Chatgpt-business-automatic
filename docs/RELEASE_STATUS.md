@@ -1,3 +1,15 @@
+# Release checkpoint — 2026-12-09 (Main #696 post-PR-196 verified)
+
+- Main HEAD: `4ea6b197a32a8704d2a5ebf5ceeb7c8e906be6b7`. Open-PR search at this checkpoint returned no open PRs.
+- Post-merge Mainland Windows [#696](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48216162759): **30/30 jobs succeeded**, zero failures. Xianyu profit-ledger job: **152 tests passed**, `SELF_TEST_OK`, PyInstaller 6.22.3, `FROZEN_EXE_SELF_TEST_OK` (exit 0). Xianyu returns job: **176 tests passed**, `SELF_TEST_OK`, frozen EXE self-test exited 0.
+- Customer package artifact [16243792132](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48216162759/artifacts/16243792132), 774,971,109 bytes (outer artifact). Manifest [16243792188](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48216162759/artifacts/16243792188), 5,088 bytes. Eight downloaded group ZIPs: group-01 `16243887059`, group-02 `16244016897`, group-03 `16243392841`, group-04 `16243602459`, group-05 `16243802199`, group-06 `16243577302`, group-07 `16243947005`, group-08 `16243522521`.
+- Independent reconstruction: **37/37 chunks** matched manifest byte counts and SHA256. Reconstructed ZIP **774,750,669 bytes**, SHA256 `f314c6396592802f6d89085c6b5a9768a45e8d05ea27323ba4815897542f7d8d`; ZIP CRC passed. Archive: **100 entries, 98 files, 47 EXEs, 47 product manuals** (plus manual index). All entries timestamped `2026-12-09 02:54:20 UTC` (10:54:20 China time).
+- Package catalog: A Office 5 / suggested ¥29.9; B Store 17 / ¥29.9; C Finance & Transactions 17 / ¥29.9; D Contracts/Construction/Property 4 / ¥29.9; E Customer & Personal 3 / ¥19.9; F full bundle 46 business apps + launcher / ¥39.9. Prices are unvalidated suggestions, not actual sales. Package notes specify local Windows use without VPN/ChatGPT/external AI and data under `%LOCALAPPDATA%\\MainlandBusinessTools`.
+- ABE on same main HEAD: [run #626](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48216162922), build/deploy **2/2 succeeded**. Pages artifact [16241884297](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/48216162922/artifacts/16241884297), 47,722 bytes, digest `sha256:0375328fe48cfe23e941c25460065f661725f55492b88c9eff3b4dc0d01c8fef`. Pages artifact is not the Windows package.
+- Release remains **PENDING FINAL ACCEPTANCE**. `src/license.py` and `config/mainland_license_public_key.pem` still contain different Ed25519 public keys. No private key was accessed, generated, guessed, replaced or requested. Genuine Windows GUI issue/activate/restart and user data/backup acceptance remain outstanding. Seller should provide only public PEM or SHA256 fingerprint exported locally from the existing private key; never send the private key.
+
+---
+
 # Follow-up — 2026-12-08 (PR #190 merged; latest Main #695 pending; PR #196 candidate running)
 
 - Product-code main HEAD: `1cff980c718d3196c8f21a20e9759c36edb086a1`, squash merge of PR [#190 — Add date-range filtering to Xianyu after-sales cost reports](https://github.com/Ldc-12/Chatgpt-business-automatic/pull/190).

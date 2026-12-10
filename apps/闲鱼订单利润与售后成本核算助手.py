@@ -200,11 +200,11 @@ class App:
         lines = []
         for quarter, item in reports.items():
             lines.append(
-                f"{quarter}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔\\n"
+                f"{quarter}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔\n"
                 f"净收入 ¥{item['净收入(元)']}｜成本支出 ¥{item['成本支出(元)']}｜"
                 f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
             )
-        messagebox.showinfo("季度利润汇总", "\\n\\n".join(lines))
+        messagebox.showinfo("季度利润汇总", "\n\n".join(lines))
 
     def sku_report(self):
         if not self.store.rows:

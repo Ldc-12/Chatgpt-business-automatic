@@ -408,6 +408,43 @@ def monthly_summary(rows: list[dict]) -> dict:
     }
 
 
+
+def quarterly_summary(rows: list[dict]) -> dict:
+    """Aggregate order-detail rows by calendar quarter, counting each order once."""
+    grouped = {}
+    for row in rows:
+        item = normalize_order_row(row)
+        calc = calculate_order(item)
+        year, month, _day = item["成交日期"].split("-")
+        quarter = (int(month) - 1) // 3 + 1
+        key = f"{year}-Q{quarter}"
+        bucket = grouped.setdefault(key, {
+            "季度": key, "_order_ids": set(), "_after_sales_order_ids": set(),
+            "买家实付(元)": Decimal("0"), "售后退款(元)": Decimal("0"),
+            "净收入(元)": Decimal("0"), "成本支出(元)": Decimal("0"),
+            "售后回收(元)": Decimal("0"), "净利润(元)": Decimal("0"),
+        })
+        bucket["_order_ids"].add(item["订单编号"])
+        for field, source in (("买家实付(元)", "买家实付金额(元)"),
+                              ("售后退款(元)", "售后退款(元)"),
+                              ("净收入(元)", "订单净收入(元)"),
+                              ("成本支出(元)", "成本支出(元)"),
+                              ("售后回收(元)", "售后回收金额(元)"),
+                              ("净利润(元)", "净利润(元)")):
+            bucket[field] += Decimal(calc[source])
+        if item["订单状态"] in ("售后中", "已退款") or Decimal(item["售后退款(元)"]) > 0:
+            bucket["_after_sales_order_ids"].add(item["订单编号"])
+    money_fields = ("买家实付(元)", "售后退款(元)", "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)")
+    return {
+        key: {
+            "季度": value["季度"], "订单数": len(value["_order_ids"]),
+            "售后订单数": len(value["_after_sales_order_ids"]),
+            **{field: _money(value[field], field) for field in money_fields},
+        }
+        for key, value in sorted(grouped.items())
+    }
+
+
 def sku_summary(rows: list[dict]) -> dict:
     grouped = {}
     for row in rows:

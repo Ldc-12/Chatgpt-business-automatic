@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
 from src.xianyu_profit import (
     FIELDS, STATUSES, OrderStore, break_even_price, calculate_order,
-    default_data_path, monthly_summary, self_test, sku_summary,
+    default_data_path, monthly_summary, quarterly_summary, self_test, sku_summary,
 )
 
 PRODUCT = "闲鱼订单利润与售后成本核算助手"
@@ -34,7 +34,7 @@ class App:
         actions = [
             ("新增订单", self.add), ("编辑订单", self.edit), ("删除订单", self.delete),
             ("导入 CSV", self.import_csv), ("导出 CSV", self.export_csv),
-            ("月度利润汇总", self.summary), ("SKU 汇总", self.sku_report),
+            ("月度利润汇总", self.summary), ("季度利润汇总", self.quarter_summary), ("SKU 汇总", self.sku_report),
             ("保本售价计算", self.break_even), ("备份", self.backup), ("恢复备份", self.restore),
         ]
         for label, action in actions:
@@ -191,6 +191,20 @@ class App:
                 f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
             )
         messagebox.showinfo("月度利润汇总", "\n\n".join(lines))
+
+    def quarter_summary(self):
+        if not self.store.rows:
+            messagebox.showinfo("季度利润汇总", "请先录入订单")
+            return
+        reports = quarterly_summary(self.store.rows)
+        lines = []
+        for quarter, item in reports.items():
+            lines.append(
+                f"{quarter}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔\\n"
+                f"净收入 ¥{item['净收入(元)']}｜成本支出 ¥{item['成本支出(元)']}｜"
+                f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
+            )
+        messagebox.showinfo("季度利润汇总", "\\n\\n".join(lines))
 
     def sku_report(self):
         if not self.store.rows:

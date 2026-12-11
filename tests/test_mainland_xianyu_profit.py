@@ -243,3 +243,22 @@ def test_csv_import_rejects_non_utf8_atomically(tmp_path):
     with pytest.raises(ValueError, match="UTF-8"):
         store.import_csv(invalid)
     assert store.rows == before
+
+
+def test_quarterly_summary_groups_calendar_quarters_and_counts_orders_once():
+    rows = [
+        sample(**{"记录编号": "Q1-A", "订单编号": "ORDER-Q1", "成交日期": "2026-01-05"}),
+        sample(**{"记录编号": "Q1-B", "订单编号": "ORDER-Q1", "成交日期": "2026-03-31", "商品/SKU": "同订单另一明细", "买家实付金额(元)": "20", "商品成本(元)": "5"}),
+        sample(**{"记录编号": "Q2-A", "订单编号": "ORDER-Q2", "成交日期": "2026-04-01", "售后退款(元)": "0", "订单状态": "已完成"}),
+        sample(**{"记录编号": "Q4-A", "订单编号": "ORDER-Q4", "成交日期": "2026-12-31", "售后退款(元)": "0", "订单状态": "已完成"}),
+    ]
+    result = module.quarterly_summary(rows)
+    assert list(result) == ["2026-Q1", "2026-Q2", "2026-Q4"]
+    assert result["2026-Q1"]["订单数"] == 1
+    assert result["2026-Q1"]["买家实付(元)"] == "120.00"
+    assert result["2026-Q2"]["订单数"] == 1
+    assert result["2026-Q4"]["订单数"] == 1
+
+
+def test_quarterly_summary_handles_empty_rows():
+    assert module.quarterly_summary([]) == {}

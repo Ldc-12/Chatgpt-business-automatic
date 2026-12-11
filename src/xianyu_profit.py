@@ -408,6 +408,19 @@ def monthly_summary(rows: list[dict]) -> dict:
     }
 
 
+def export_monthly_summary_csv(rows: list[dict], path) -> None:
+    """Write an aggregate-only monthly report as UTF-8 BOM CSV."""
+    fields = (
+        "月份", "订单数", "售后订单数", "买家实付(元)", "售后退款(元)",
+        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)",
+    )
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for month, item in sorted(monthly_summary(rows).items()):
+        writer.writerow({field: item[field] if field != "月份" else month for field in fields})
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+
 def sku_summary(rows: list[dict]) -> dict:
     grouped = {}
     for row in rows:
@@ -458,6 +471,10 @@ def self_test():
         assert calculate_order(sample)["净利润(元)"] == "40.50"
         assert break_even_price("50", "1", "0.5") == "51.02"
         assert monthly_summary(store.rows)["2026-11"]["订单数"] == 1
+        monthly_csv = root / "monthly-summary.csv"
+        export_monthly_summary_csv(store.rows, monthly_csv)
+        assert monthly_csv.read_bytes().startswith(bytes([0xEF, 0xBB, 0xBF]))
+        assert "2026-11" in monthly_csv.read_text(encoding="utf-8-sig")
         csv_path = root / "orders.csv"
         store.export_csv(csv_path)
         imported = OrderStore(root / "imported.json")

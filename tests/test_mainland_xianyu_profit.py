@@ -262,3 +262,31 @@ def test_quarterly_summary_groups_calendar_quarters_and_counts_orders_once():
 
 def test_quarterly_summary_handles_empty_rows():
     assert module.quarterly_summary([]) == {}
+
+
+def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
+    store = module.OrderStore(tmp_path / "orders.json")
+    store.add(sample(**{"订单编号": "PRIVATE-ORDER-001", "买家备注": "PRIVATE-BUYER"}))
+    path = tmp_path / "monthly.csv"
+    module.export_monthly_summary_csv(store.rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    text = raw.decode("utf-8-sig")
+    assert "2026-11" in text
+    assert "订单数" in text and "净利润(元)" in text
+    assert "PRIVATE-ORDER-001" not in text
+    assert "PRIVATE-BUYER" not in text
+
+
+def test_monthly_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
+    path = tmp_path / "monthly.csv"
+    path.write_bytes(b"previous-report")
+    module.export_monthly_summary_csv([], path)
+    content = path.read_bytes()
+    assert content.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    assert "月份" in content.decode("utf-8-sig")
+    assert "2026-" not in content.decode("utf-8-sig")
+    monkeypatch.setattr(module.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("replace failed")))
+    with pytest.raises(OSError, match="replace failed"):
+        module.export_monthly_summary_csv([], path)
+    assert path.read_bytes() == content

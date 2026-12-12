@@ -290,3 +290,36 @@ def test_monthly_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="replace failed"):
         module.export_monthly_summary_csv([], path)
     assert path.read_bytes() == content
+
+
+def test_quarterly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
+    rows = [
+        sample(**{"记录编号": "PRIVATE-LINE-1", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-01-05"}),
+        sample(**{"记录编号": "PRIVATE-LINE-2", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-03-31", "商品/SKU": "第二明细", "买家实付金额(元)": "20", "商品成本(元)": "5"}),
+        sample(**{"记录编号": "PRIVATE-LINE-3", "订单编号": "PRIVATE-ORDER-Q2", "买家备注": "PRIVATE-BUYER-Q2", "成交日期": "2026-04-01"}),
+    ]
+    path = tmp_path / "quarterly.csv"
+    module.export_quarterly_summary_csv(rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    text = raw.decode("utf-8-sig")
+    assert "2026-Q1" in text and "2026-Q2" in text
+    assert "订单数" in text and "净利润(元)" in text
+    assert "PRIVATE-ORDER" not in text
+    assert "PRIVATE-BUYER" not in text
+    assert "PRIVATE-LINE" not in text
+    assert "120.00" in text
+
+
+def test_quarterly_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
+    path = tmp_path / "quarterly.csv"
+    path.write_bytes(b"previous-quarter-report")
+    module.export_quarterly_summary_csv([], path)
+    content = path.read_bytes()
+    decoded = content.decode("utf-8-sig")
+    assert content.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    assert "季度" in decoded and "2026-Q" not in decoded
+    monkeypatch.setattr(module.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("replace failed")))
+    with pytest.raises(OSError, match="replace failed"):
+        module.export_quarterly_summary_csv([], path)
+    assert path.read_bytes() == content

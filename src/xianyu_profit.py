@@ -458,6 +458,20 @@ def export_monthly_summary_csv(rows: list[dict], path) -> None:
         writer.writerow({field: item[field] if field != "月份" else month for field in fields})
     _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
 
+
+def export_quarterly_summary_csv(rows: list[dict], path) -> None:
+    """Write an aggregate-only quarterly report as UTF-8 BOM CSV."""
+    fields = (
+        "季度", "订单数", "售后订单数", "买家实付(元)", "售后退款(元)",
+        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)",
+    )
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for quarter, item in sorted(quarterly_summary(rows).items()):
+        writer.writerow({field: item[field] if field != "季度" else quarter for field in fields})
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+
 def sku_summary(rows: list[dict]) -> dict:
     grouped = {}
     for row in rows:

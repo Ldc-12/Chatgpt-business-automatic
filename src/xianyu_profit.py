@@ -409,6 +409,42 @@ def monthly_summary(rows: list[dict]) -> dict:
 
 
 
+
+def month_over_month_summary(rows: list[dict]) -> dict:
+    """Compare each populated month with the immediately preceding calendar month."""
+    monthly = monthly_summary(rows)
+    result = {}
+    for month in sorted(monthly):
+        year, number = (int(part) for part in month.split("-"))
+        previous_number = number - 1
+        previous_year = year
+        if previous_number == 0:
+            previous_year -= 1
+            previous_number = 12
+        previous_key = f"{previous_year:04d}-{previous_number:02d}"
+        current = monthly[month]
+        previous = monthly.get(previous_key, {})
+        row = {"月份": month, "对比月份": previous_key}
+        for field in ("订单数", "售后订单数"):
+            now = int(current[field])
+            before = int(previous.get(field, 0))
+            row[field] = now
+            row[f"上月{field}"] = before
+            row[f"{field}变化"] = now - before
+        for field in ("净收入(元)", "净利润(元)"):
+            now = Decimal(current[field])
+            before = Decimal(previous.get(field, "0.00"))
+            change = now - before
+            row[field] = _money(now, field)
+            row[f"上月{field}"] = _money(before, field)
+            row[f"{field}变化"] = _money(change, f"{field}变化")
+            row[f"{field}变化率(%)"] = "" if before == 0 else format(
+                (change / abs(before) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f"
+            )
+        result[month] = row
+    return result
+
+
 def quarterly_summary(rows: list[dict]) -> dict:
     """Aggregate order-detail rows by calendar quarter, counting each order once."""
     grouped = {}

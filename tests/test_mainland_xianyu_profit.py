@@ -323,3 +323,23 @@ def test_quarterly_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="replace failed"):
         module.export_quarterly_summary_csv([], path)
     assert path.read_bytes() == content
+
+
+def test_month_over_month_compares_calendar_months_and_handles_zero_baseline():
+    rows = [
+        sample(**{"成交日期": "2026-12-02", "买家实付金额(元)": "120", "商品成本(元)": "20", "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0", "售后回收金额(元)": "0", "实际平台费用(元)": "0"}),
+        sample(**{"记录编号": "XY-002", "订单编号": "XY-ORDER-002", "成交日期": "2027-01-03", "买家实付金额(元)": "80", "商品成本(元)": "20", "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0", "售后回收金额(元)": "0", "实际平台费用(元)": "0"}),
+    ]
+    report = module.month_over_month_summary(rows)
+    assert report["2027-01"]["对比月份"] == "2026-12"
+    assert report["2027-01"]["净收入(元)变化"] == "-40.00"
+    assert report["2027-01"]["净收入(元)变化率(%)"] == "-33.33"
+    assert report["2026-12"]["净利润(元)变化率(%)"] == ""
+
+
+def test_month_over_month_missing_month_uses_immediately_previous_calendar_month():
+    rows = [sample(**{"成交日期": "2026-03-10"}), sample(**{"记录编号": "XY-002", "订单编号": "XY-ORDER-002", "成交日期": "2026-05-10"})]
+    report = module.month_over_month_summary(rows)
+    assert report["2026-05"]["对比月份"] == "2026-04"
+    assert report["2026-05"]["上月净收入(元)"] == "0.00"
+    assert report["2026-05"]["净收入(元)变化率(%)"] == ""

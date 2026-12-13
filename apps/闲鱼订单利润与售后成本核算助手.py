@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.license import require_license
 from src.xianyu_profit import (
     FIELDS, STATUSES, OrderStore, break_even_price, calculate_order,
-    default_data_path, export_monthly_summary_csv, export_quarterly_summary_csv, monthly_summary, quarterly_summary, self_test, sku_summary,
+    default_data_path, export_monthly_summary_csv, export_quarterly_summary_csv, monthly_summary, month_over_month_summary, quarterly_summary, self_test, sku_summary,
 )
 
 PRODUCT = "闲鱼订单利润与售后成本核算助手"
@@ -34,7 +34,7 @@ class App:
         actions = [
             ("新增订单", self.add), ("编辑订单", self.edit), ("删除订单", self.delete),
             ("导入 CSV", self.import_csv), ("导出 CSV", self.export_csv),
-            ("月度利润汇总", self.summary), ("季度利润汇总", self.quarter_summary),
+            ("月度利润汇总", self.summary), ("月环比分析", self.month_comparison), ("季度利润汇总", self.quarter_summary),
             ("导出月报 CSV", self.export_monthly_report), ("导出季报 CSV", self.export_quarterly_report), ("SKU 汇总", self.sku_report),
             ("保本售价计算", self.break_even), ("备份", self.backup), ("恢复备份", self.restore),
         ]
@@ -192,6 +192,24 @@ class App:
                 f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
             )
         messagebox.showinfo("月度利润汇总", "\n\n".join(lines))
+
+    def month_comparison(self):
+        if not self.store.rows:
+            messagebox.showinfo("月环比分析", "请先录入订单")
+            return
+        reports = month_over_month_summary(self.store.rows)
+        lines = []
+        for month, item in reports.items():
+            revenue_rate = item["净收入(元)变化率(%)"]
+            profit_rate = item["净利润(元)变化率(%)"]
+            lines.append(
+                f"{month} 对比 {item['对比月份']}｜订单 {item['订单数']}（变化 {item['订单数变化']:+d}）\n"
+                f"净收入 ¥{item['净收入(元)']}（变化 ¥{item['净收入(元)变化']}，"
+                f"{revenue_rate + '%' if revenue_rate else '上月为零，未计算百分比'}）\n"
+                f"净利润 ¥{item['净利润(元)']}（变化 ¥{item['净利润(元)变化']}，"
+                f"{profit_rate + '%' if profit_rate else '上月为零，未计算百分比'}）"
+            )
+        messagebox.showinfo("月环比分析", "\n\n".join(lines))
 
     def quarter_summary(self):
         if not self.store.rows:

@@ -343,3 +343,42 @@ def test_month_over_month_missing_month_uses_immediately_previous_calendar_month
     assert report["2026-05"]["对比月份"] == "2026-04"
     assert report["2026-05"]["上月净收入(元)"] == "0.00"
     assert report["2026-05"]["净收入(元)变化率(%)"] == ""
+
+
+def test_month_over_month_csv_exports_aggregate_only_with_bom_and_zero_baseline(tmp_path):
+    rows = [
+        sample(**{"记录编号": "PRIVATE-LINE-1", "订单编号": "PRIVATE-ORDER-1", "买家备注": "PRIVATE-BUYER-1",
+                  "成交日期": "2026-12-02", "买家实付金额(元)": "120", "商品成本(元)": "20",
+                  "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0",
+                  "售后回收金额(元)": "0", "实际平台费用(元)": "0"}),
+        sample(**{"记录编号": "PRIVATE-LINE-2", "订单编号": "PRIVATE-ORDER-2", "买家备注": "PRIVATE-BUYER-2",
+                  "成交日期": "2027-01-03", "买家实付金额(元)": "80", "商品成本(元)": "20",
+                  "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0",
+                  "售后回收金额(元)": "0", "实际平台费用(元)": "0"}),
+    ]
+    path = tmp_path / "month-over-month.csv"
+    module.export_month_over_month_summary_csv(rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    text = raw.decode("utf-8-sig")
+    assert "2027-01" in text and "2026-12" in text
+    assert "-40.00" in text and "-33.33" in text
+    assert "PRIVATE-ORDER" not in text
+    assert "PRIVATE-BUYER" not in text
+    assert "PRIVATE-LINE" not in text
+
+
+def test_month_over_month_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
+    path = tmp_path / "month-over-month.csv"
+    path.write_bytes(b"previous-report")
+    module.export_month_over_month_summary_csv([], path)
+    content = path.read_bytes()
+    decoded = content.decode("utf-8-sig")
+    assert content.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    assert "月份" in decoded and "变化率(%)" in decoded
+    assert "2026-" not in decoded
+    monkeypatch.setattr(module.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("replace failed")))
+    with pytest.raises(OSError, match="replace failed"):
+        module.export_month_over_month_summary_csv([], path)
+    assert path.read_bytes() == content
+

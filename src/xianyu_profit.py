@@ -445,6 +445,24 @@ def month_over_month_summary(rows: list[dict]) -> dict:
     return result
 
 
+
+def export_month_over_month_summary_csv(rows: list[dict], path) -> None:
+    """Write aggregate-only month-over-month comparisons as UTF-8 BOM CSV."""
+    fields = (
+        "月份", "对比月份", "订单数", "上月订单数", "订单数变化",
+        "售后订单数", "上月售后订单数", "售后订单数变化",
+        "净收入(元)", "上月净收入(元)", "净收入(元)变化", "净收入(元)变化率(%)",
+        "净利润(元)", "上月净利润(元)", "净利润(元)变化", "净利润(元)变化率(%)",
+    )
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for month, item in sorted(month_over_month_summary(rows).items()):
+        writer.writerow({field: item.get(field, "") for field in fields})
+    _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))
+
+
+
 def quarterly_summary(rows: list[dict]) -> dict:
     """Aggregate order-detail rows by calendar quarter, counting each order once."""
     grouped = {}

@@ -382,3 +382,34 @@ def test_month_over_month_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
         module.export_month_over_month_summary_csv([], path)
     assert path.read_bytes() == content
 
+
+
+def test_sku_summary_csv_is_bom_encoded_formula_safe_and_private(tmp_path):
+    rows = [
+        sample(**{"记录编号": "PRIVATE-LINE-1", "订单编号": "PRIVATE-ORDER-1", "买家备注": "PRIVATE-BUYER-1", "商品/SKU": "=HYPERLINK(\\"https://bad.example\\",\\"x\\")"}),
+        sample(**{"记录编号": "PRIVATE-LINE-2", "订单编号": "PRIVATE-ORDER-1", "买家备注": "PRIVATE-BUYER-2", "商品/SKU": "=HYPERLINK(\\"https://bad.example\\",\\"x\\")", "买家实付金额(元)": "20", "商品成本(元)": "5"}),
+    ]
+    path = tmp_path / "sku-summary.csv"
+    module.export_sku_summary_csv(rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    text = raw.decode("utf-8-sig")
+    assert "'=HYPERLINK" in text
+    assert "订单数" in text and "净利润(元)" in text
+    assert "PRIVATE-ORDER" not in text
+    assert "PRIVATE-BUYER" not in text
+    assert "PRIVATE-LINE" not in text
+    assert "2" in text
+
+
+def test_sku_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
+    path = tmp_path / "sku-summary.csv"
+    path.write_bytes(b"previous-report")
+    module.export_sku_summary_csv([], path)
+    content = path.read_bytes()
+    assert content.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    assert "商品/SKU" in content.decode("utf-8-sig")
+    monkeypatch.setattr(module.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("replace failed")))
+    with pytest.raises(OSError, match="replace failed"):
+        module.export_sku_summary_csv([], path)
+    assert path.read_bytes() == content

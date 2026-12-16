@@ -603,7 +603,12 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
-    for sku, item in sorted(sku_summary(rows).items()):
+    # Rank highest-profit SKUs first; use the SKU text as a stable tie-breaker.
+    ranked = sorted(
+        sku_summary(rows).items(),
+        key=lambda pair: (-Decimal(pair[1]["净利润(元)"]), pair[0]),
+    )
+    for sku, item in ranked:
         writer.writerow({
             "商品/SKU": _safe_csv_text(sku),
             "订单数": item["订单数"],

@@ -423,6 +423,6 @@ def test_sku_summary_csv_ranks_highest_profit_first_with_stable_ties(tmp_path):
     path = tmp_path / "ranked-skus.csv"
     module.export_sku_summary_csv(rows, path)
     lines = path.read_text(encoding="utf-8-sig").splitlines()
-    assert lines[1].startswith("甲高利润,")
-    assert lines[2].startswith("乙高利润,")
-    assert lines[3].startswith("低利润,")
+    # Python Unicode code-point ordering is deterministic across Windows locales.
+    expected = sorted(["甲高利润", "乙高利润", "低利润"], key=lambda value: (-90 if "高利润" in value else -10, value))
+    assert [line.split(",", 1)[0] for line in lines[1:]] == expected

@@ -426,3 +426,32 @@ def test_sku_summary_csv_ranks_highest_profit_first_with_stable_ties(tmp_path):
     # Python Unicode code-point ordering is deterministic across Windows locales.
     expected = sorted(["甲高利润", "乙高利润", "低利润"], key=lambda value: (-90 if "高利润" in value else -10, value))
     assert [line.split(",", 1)[0] for line in lines[1:]] == expected
+
+
+def test_sku_summary_csv_includes_profit_margin_and_leaves_zero_revenue_blank(tmp_path):
+    rows = [
+        sample(**{
+            "记录编号": "MARGIN-POS", "订单编号": "ORDER-MARGIN-POS",
+            "商品/SKU": "正收入商品", "买家实付金额(元)": "100",
+            "商品成本(元)": "25", "包装成本(元)": "0", "发货运费(元)": "0",
+            "实际平台费用(元)": "0", "推广费用(元)": "0",
+            "售后退款(元)": "0", "售后补偿(元)": "0",
+            "退货运费(元)": "0", "售后回收金额(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "MARGIN-ZERO", "订单编号": "ORDER-MARGIN-ZERO",
+            "商品/SKU": "零净收入商品", "买家实付金额(元)": "10",
+            "商品成本(元)": "0", "实际平台费用(元)": "0",
+            "售后退款(元)": "10", "售后补偿(元)": "0",
+            "退货运费(元)": "0", "售后回收金额(元)": "0",
+        }),
+    ]
+    path = tmp_path / "sku-margin.csv"
+    module.export_sku_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        records = {row["商品/SKU"]: row for row in csv.DictReader(handle)}
+    assert records["正收入商品"]["净收入(元)"] == "100.00"
+    assert records["正收入商品"]["净利润(元)"] == "75.00"
+    assert records["正收入商品"]["净利润率(%)"] == "75.00"
+    assert records["零净收入商品"]["净收入(元)"] == "0.00"
+    assert records["零净收入商品"]["净利润率(%)"] == ""

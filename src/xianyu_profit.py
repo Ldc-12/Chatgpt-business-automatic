@@ -599,7 +599,7 @@ if __name__ == "__main__":
 
 def export_sku_summary_csv(rows: list[dict], path) -> None:
     """Write a privacy-safe per-SKU aggregate report as UTF-8 BOM CSV."""
-    fields = ("商品/SKU", "订单数", "净收入(元)", "净利润(元)")
+    fields = ("商品/SKU", "订单数", "净收入(元)", "净利润(元)", "净利润率(%)")
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
@@ -614,5 +614,14 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
             "订单数": item["订单数"],
             "净收入(元)": item["净收入(元)"],
             "净利润(元)": item["净利润(元)"],
+            "净利润率(%)": (
+                format(
+                    (Decimal(item["净利润(元)"]) / Decimal(item["净收入(元)"]) * Decimal("100")).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    ),
+                    "f",
+                )
+                if Decimal(item["净收入(元)"]) != 0 else ""
+            ),
         })
     _atomic_write(Path(path), buffer.getvalue().encode("utf-8-sig"))

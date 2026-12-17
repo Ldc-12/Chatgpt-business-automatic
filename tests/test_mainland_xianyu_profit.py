@@ -412,3 +412,17 @@ def test_sku_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="replace failed"):
         module.export_sku_summary_csv([], path)
     assert path.read_bytes() == content
+
+
+def test_sku_summary_csv_ranks_highest_profit_first_with_stable_ties(tmp_path):
+    rows = [
+        sample(**{"记录编号": "XY-LOW", "订单编号": "ORDER-LOW", "商品/SKU": "低利润", "买家实付金额(元)": "30", "商品成本(元)": "20", "实际平台费用(元)": "0"}),
+        sample(**{"记录编号": "XY-HIGH-B", "订单编号": "ORDER-HIGH-B", "商品/SKU": "乙高利润", "买家实付金额(元)": "100", "商品成本(元)": "10", "实际平台费用(元)": "0"}),
+        sample(**{"记录编号": "XY-HIGH-A", "订单编号": "ORDER-HIGH-A", "商品/SKU": "甲高利润", "买家实付金额(元)": "100", "商品成本(元)": "10", "实际平台费用(元)": "0"}),
+    ]
+    path = tmp_path / "ranked-skus.csv"
+    module.export_sku_summary_csv(rows, path)
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    # Python Unicode code-point ordering is deterministic across Windows locales.
+    expected = sorted(["甲高利润", "乙高利润", "低利润"], key=lambda value: (-90 if "高利润" in value else -10, value))
+    assert [line.split(",", 1)[0] for line in lines[1:]] == expected

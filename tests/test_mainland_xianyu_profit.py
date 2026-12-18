@@ -94,6 +94,13 @@ def test_store_persists_updates_deletes_and_rejects_duplicate_ids(tmp_path):
     assert loaded.rows == []
 
 
+def test_validate_rows_rejects_duplicate_record_ids():
+    first = sample()
+    duplicate = sample(**{"订单编号": "XY-ORDER-OTHER"})
+    with pytest.raises(ValueError, match="记录编号重复"):
+        module.OrderStore.validate_rows([first, duplicate])
+
+
 def test_csv_roundtrip_has_bom_and_formula_safe_text(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
     store.add(sample(**{"商品/SKU": "=HYPERLINK(\"https://bad.example\",\"click\")"}))

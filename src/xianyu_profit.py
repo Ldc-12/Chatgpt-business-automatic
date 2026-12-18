@@ -217,7 +217,8 @@ class OrderStore:
         self.load()
 
     @staticmethod
-    def validate_rows(rows):        ids = [row["记录编号"] for row in rows]
+    def validate_rows(rows):
+        ids = [row["记录编号"] for row in rows]
         if len(ids) != len(set(ids)):
             raise ValueError("记录编号重复")
 

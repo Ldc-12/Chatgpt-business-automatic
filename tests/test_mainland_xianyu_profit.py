@@ -217,8 +217,7 @@ def test_repeated_same_sku_lines_in_one_order_count_once():
     assert module.sku_summary(rows)["同款收纳盒"]["净收入(元)"] == "60.00"
 
 
-def test_self_test_runs_without_gui():
-    module.self_test()
+def test_self_test_runs_without_gui():    module.self_test()
 
 
 
@@ -455,3 +454,25 @@ def test_sku_summary_csv_includes_profit_margin_and_leaves_zero_revenue_blank(tm
     assert records["正收入商品"]["净利润率(%)"] == "75.00"
     assert records["零净收入商品"]["净收入(元)"] == "0.00"
     assert records["零净收入商品"]["净利润率(%)"] == ""
+
+def test_sku_summary_tracks_unique_after_sales_orders_and_rate(tmp_path):
+    rows = [
+        sample(**{"记录编号": "AS-1", "订单编号": "ORDER-AS-1", "商品/SKU": "问题商品", "订单状态": "售后中"}),
+        sample(**{"记录编号": "AS-2", "订单编号": "ORDER-AS-1", "商品/SKU": "问题商品", "订单状态": "已完成"}),
+        sample(**{"记录编号": "AS-3", "订单编号": "ORDER-AS-2", "商品/SKU": "问题商品", "售后退款(元)": "5"}),
+        sample(**{"记录编号": "AS-4", "订单编号": "ORDER-AS-3", "商品/SKU": "正常商品", "售后退款(元)": "0", "订单状态": "已完成"}),
+    ]
+    summary = module.sku_summary(rows)
+    assert summary["问题商品"]["订单数"] == 2
+    assert summary["问题商品"]["售后订单数"] == 2
+    assert summary["正常商品"]["售后订单数"] == 0
+    path = tmp_path / "sku-after-sales.csv"
+    module.export_sku_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        records = {row["商品/SKU"]: row for row in csv.DictReader(handle)}
+    assert records["问题商品"]["售后订单率(%)"] == "100.00"
+    assert records["问题商品"]["售后订单数"] == "2"
+    assert records["正常商品"]["售后订单率(%)"] == "0.00"
+    text = path.read_text(encoding="utf-8-sig")
+    assert "ORDER-AS-" not in text
+    assert "AS-1" not in text

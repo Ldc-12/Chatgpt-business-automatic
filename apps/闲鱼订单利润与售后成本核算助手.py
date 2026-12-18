@@ -147,8 +147,7 @@ class App:
 
     def edit(self):
         record_id = self.selected_id()
-        if record_id:
-            row = next(item for item in self.store.rows if item["记录编号"] == record_id)
+        if record_id:            row = next(item for item in self.store.rows if item["记录编号"] == record_id)
             self.form(row)
 
     def delete(self):
@@ -274,7 +273,7 @@ class App:
             return
         reports = sku_summary(self.store.rows)
         lines = [
-            f"{sku}｜订单 {item['订单数']} 笔｜净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}"
+            f"{sku}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔｜净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}"
             for sku, item in sorted(reports.items())
         ]
         messagebox.showinfo("SKU 汇总", "\n".join(lines))
@@ -290,15 +289,14 @@ class App:
                 export_sku_summary_csv(self.store.rows, path)
                 messagebox.showinfo(
                     "导出完成",
-                    "SKU 汇总 CSV 已保存为 UTF-8 BOM 格式；只含 SKU 聚合数据，不含订单编号和买家备注。",
+                    "SKU 汇总 CSV 已保存为 UTF-8 BOM 格式；新增售后订单数及售后订单率，只含 SKU 聚合数据，不含订单编号和买家备注。",
                 )
             except (ValueError, OSError) as exc:
                 messagebox.showerror("导出失败", str(exc))
 
     def break_even(self):
         costs = simpledialog.askstring("保本售价", "平台费前总成本（元）：", parent=self.root)
-        if costs is None:
-            return
+        if costs is None:            return
         rate = simpledialog.askstring("保本售价", "平台费率（%，按本单规则填写）：", initialvalue="0", parent=self.root)
         if rate is None:
             return

@@ -437,8 +437,7 @@ def month_over_month_summary(rows: list[dict]) -> dict:
             change = now - before
             row[field] = _money(now, field)
             row[f"上月{field}"] = _money(before, field)
-            row[f"{field}变化"] = _money(change, f"{field}变化")
-            row[f"{field}变化率(%)"] = "" if before == 0 else format(
+            row[f"{field}变化"] = _money(change, f"{field}变化")            row[f"{field}变化率(%)"] = "" if before == 0 else format(
                 (change / abs(before) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f"
             )
         result[month] = row
@@ -537,16 +536,20 @@ def sku_summary(rows: list[dict]) -> dict:
             "_order_ids": set(),
             "_net_revenue": Decimal("0"),
             "_net_profit": Decimal("0"),
+            "_after_sales_order_ids": set(),
         })
         # Multiple detail rows for the same SKU in one order are still one
         # SKU-order relationship, not multiple orders.
         bucket["_order_ids"].add(item["订单编号"])
         bucket["_net_revenue"] += Decimal(calc["订单净收入(元)"])
         bucket["_net_profit"] += Decimal(calc["净利润(元)"])
+        if item["订单状态"] in ("售后中", "已退款") or Decimal(item["售后退款(元)"]) > 0:
+            bucket["_after_sales_order_ids"].add(item["订单编号"])
     return {
         key: {
             "商品/SKU": value["商品/SKU"],
             "订单数": len(value["_order_ids"]),
+            "售后订单数": len(value["_after_sales_order_ids"]),
             "净收入(元)": _money(value["_net_revenue"], "SKU净收入"),
             "净利润(元)": _money(value["_net_profit"], "SKU净利润"),
         }
@@ -599,7 +602,7 @@ if __name__ == "__main__":
 
 def export_sku_summary_csv(rows: list[dict], path) -> None:
     """Write a privacy-safe per-SKU aggregate report as UTF-8 BOM CSV."""
-    fields = ("商品/SKU", "订单数", "净收入(元)", "净利润(元)", "净利润率(%)")
+    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "净收入(元)", "净利润(元)", "净利润率(%)")
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
@@ -612,6 +615,8 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
         writer.writerow({
             "商品/SKU": _safe_csv_text(sku),
             "订单数": item["订单数"],
+            "售后订单数": item["售后订单数"],
+            "售后订单率(%)": format((Decimal(item["售后订单数"]) / Decimal(item["订单数"]) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f") if item["订单数"] else "",
             "净收入(元)": item["净收入(元)"],
             "净利润(元)": item["净利润(元)"],
             "净利润率(%)": (

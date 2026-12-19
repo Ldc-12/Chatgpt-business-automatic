@@ -483,3 +483,23 @@ def test_sku_summary_tracks_unique_after_sales_orders_and_rate(tmp_path):
     text = path.read_text(encoding="utf-8-sig")
     assert "ORDER-AS-" not in text
     assert "AS-1" not in text
+
+
+def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
+    rows = [
+        sample(**{
+            "记录编号": "UI-1", "订单编号": "UI-ORDER-1", "商品/SKU": "售后商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "25",
+            "售后退款(元)": "20", "订单状态": "售后中", "实际平台费用(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "UI-2", "订单编号": "UI-ORDER-2", "商品/SKU": "零净收入商品",
+            "买家实付金额(元)": "10", "商品成本(元)": "0",
+            "售后退款(元)": "10", "订单状态": "已退款", "实际平台费用(元)": "0",
+        }),
+    ]
+    lines = module.format_sku_summary_lines(rows)
+    assert any("售后商品" in line and "售后 1 笔（100.00%）" in line for line in lines)
+    assert any("售后商品" in line and "净利率" in line for line in lines)
+    assert any("零净收入商品" in line and "未计算（净收入为零）" in line for line in lines)
+    assert all("UI-ORDER-" not in line and "UI-1" not in line for line in lines)

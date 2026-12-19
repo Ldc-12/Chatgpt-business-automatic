@@ -556,6 +556,34 @@ def sku_summary(rows: list[dict]) -> dict:
         for key, value in grouped.items()
     }
 
+def format_sku_summary_lines(rows: list[dict]) -> list[str]:
+    """Format a readable, privacy-safe SKU performance summary for the desktop UI."""
+    lines = []
+    for sku, item in sorted(sku_summary(rows).items()):
+        orders = int(item["订单数"])
+        after_sales = int(item["售后订单数"])
+        after_rate = (
+            (Decimal(after_sales) / Decimal(orders) * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if orders else Decimal("0.00")
+        )
+        revenue = Decimal(item["净收入(元)"])
+        profit = Decimal(item["净利润(元)"])
+        margin = (
+            (profit / revenue * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if revenue != 0 else None
+        )
+        margin_text = "未计算（净收入为零）" if margin is None else f"{margin}%"
+        lines.append(
+            f"{sku}｜订单 {orders} 笔｜售后 {after_sales} 笔（{after_rate}%）｜"
+            f"净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}｜净利率 {margin_text}"
+        )
+    return lines
+
+
 def default_data_path():
     base = os.getenv("LOCALAPPDATA") or str(Path.home())
     return Path(base) / "MainlandBusinessTools" / "xianyu_order_profit.json"

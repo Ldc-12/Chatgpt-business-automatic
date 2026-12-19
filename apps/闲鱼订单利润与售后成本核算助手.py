@@ -147,7 +147,8 @@ class App:
 
     def edit(self):
         record_id = self.selected_id()
-        if record_id:            row = next(item for item in self.store.rows if item["记录编号"] == record_id)
+        if record_id:
+            row = next(item for item in self.store.rows if item["记录编号"] == record_id)
             self.form(row)
 
     def delete(self):

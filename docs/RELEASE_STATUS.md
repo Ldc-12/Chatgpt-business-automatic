@@ -1,3 +1,12 @@
+# Follow-up — 2026-12-19 (PR #227 second syntax defect corrected)
+
+- Mainland Windows candidate [#720](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/50431046852) started from PR #227 head `80ed52485d5be90260f05cca226216abb8f76a0e`. At inspection, 25 jobs succeeded, 4 were still in progress, and the Xianyu profit job failed. Its exact Windows log was inspected: test collection reported `SyntaxError` at `src/xianyu_profit.py:440` because the month-over-month change assignment and change-rate assignment had been concatenated onto one line. This defect is in the PR branch, not the verified main #717 product build.
+- Corrected the malformed statement in PR #227 branch with commit `454bc6f1414e2d2210cafe0eceaa77d986def1a7`, separating the change amount and percentage assignments onto separate lines. Updated PR #227 description to record the finding. A fresh Windows matrix for the corrected head has not yet been confirmed; do not merge until the new run includes and passes the Xianyu profit job and all required build checks.
+- PR #227 remains open and unmerged. PR #224's earlier indentation failure remains a separate candidate defect; PR #226's job list showed 30 successful jobs but did not include the Xianyu profit job, so it is not accepted as proof of that module's repair.
+- The Main #717 package reconstruction and ABE #663 evidence above are unchanged. Current release remains **PENDING FINAL ACCEPTANCE**.
+
+---
+
 # Release checkpoint — 2026-12-19 (Main #717 package reconstructed; PR #227 queued)
 
 - Verified current main HEAD: `518debf26aa92fd87fc0b6b74b9792b151c7f25b`.

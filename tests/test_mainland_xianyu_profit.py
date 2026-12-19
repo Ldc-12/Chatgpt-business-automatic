@@ -94,6 +94,13 @@ def test_store_persists_updates_deletes_and_rejects_duplicate_ids(tmp_path):
     assert loaded.rows == []
 
 
+def test_validate_rows_rejects_duplicate_record_ids():
+    first = sample()
+    duplicate = sample(**{"订单编号": "XY-ORDER-OTHER"})
+    with pytest.raises(ValueError, match="记录编号重复"):
+        module.OrderStore.validate_rows([first, duplicate])
+
+
 def test_csv_roundtrip_has_bom_and_formula_safe_text(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
     store.add(sample(**{"商品/SKU": "=HYPERLINK(\"https://bad.example\",\"click\")"}))
@@ -217,8 +224,7 @@ def test_repeated_same_sku_lines_in_one_order_count_once():
     assert module.sku_summary(rows)["同款收纳盒"]["净收入(元)"] == "60.00"
 
 
-def test_self_test_runs_without_gui():
-    module.self_test()
+def test_self_test_runs_without_gui():    module.self_test()
 
 
 
@@ -455,3 +461,45 @@ def test_sku_summary_csv_includes_profit_margin_and_leaves_zero_revenue_blank(tm
     assert records["正收入商品"]["净利润率(%)"] == "75.00"
     assert records["零净收入商品"]["净收入(元)"] == "0.00"
     assert records["零净收入商品"]["净利润率(%)"] == ""
+
+def test_sku_summary_tracks_unique_after_sales_orders_and_rate(tmp_path):
+    rows = [
+        sample(**{"记录编号": "AS-1", "订单编号": "ORDER-AS-1", "商品/SKU": "问题商品", "订单状态": "售后中"}),
+        sample(**{"记录编号": "AS-2", "订单编号": "ORDER-AS-1", "商品/SKU": "问题商品", "订单状态": "已完成"}),
+        sample(**{"记录编号": "AS-3", "订单编号": "ORDER-AS-2", "商品/SKU": "问题商品", "售后退款(元)": "5"}),
+        sample(**{"记录编号": "AS-4", "订单编号": "ORDER-AS-3", "商品/SKU": "正常商品", "售后退款(元)": "0", "订单状态": "已完成"}),
+    ]
+    summary = module.sku_summary(rows)
+    assert summary["问题商品"]["订单数"] == 2
+    assert summary["问题商品"]["售后订单数"] == 2
+    assert summary["正常商品"]["售后订单数"] == 0
+    path = tmp_path / "sku-after-sales.csv"
+    module.export_sku_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        records = {row["商品/SKU"]: row for row in csv.DictReader(handle)}
+    assert records["问题商品"]["售后订单率(%)"] == "100.00"
+    assert records["问题商品"]["售后订单数"] == "2"
+    assert records["正常商品"]["售后订单率(%)"] == "0.00"
+    text = path.read_text(encoding="utf-8-sig")
+    assert "ORDER-AS-" not in text
+    assert "AS-1" not in text
+
+
+def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
+    rows = [
+        sample(**{
+            "记录编号": "UI-1", "订单编号": "UI-ORDER-1", "商品/SKU": "售后商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "25",
+            "售后退款(元)": "20", "订单状态": "售后中", "实际平台费用(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "UI-2", "订单编号": "UI-ORDER-2", "商品/SKU": "零净收入商品",
+            "买家实付金额(元)": "10", "商品成本(元)": "0",
+            "售后退款(元)": "10", "订单状态": "已退款", "实际平台费用(元)": "0",
+        }),
+    ]
+    lines = module.format_sku_summary_lines(rows)
+    assert any("售后商品" in line and "售后 1 笔（100.00%）" in line for line in lines)
+    assert any("售后商品" in line and "净利率" in line for line in lines)
+    assert any("零净收入商品" in line and "未计算（净收入为零）" in line for line in lines)
+    assert all("UI-ORDER-" not in line and "UI-1" not in line for line in lines)

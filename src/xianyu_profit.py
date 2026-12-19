@@ -437,7 +437,8 @@ def month_over_month_summary(rows: list[dict]) -> dict:
             change = now - before
             row[field] = _money(now, field)
             row[f"上月{field}"] = _money(before, field)
-            row[f"{field}变化"] = _money(change, f"{field}变化")            row[f"{field}变化率(%)"] = "" if before == 0 else format(
+            row[f"{field}变化"] = _money(change, f"{field}变化")
+            row[f"{field}变化率(%)"] = "" if before == 0 else format(
                 (change / abs(before) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f"
             )
         result[month] = row

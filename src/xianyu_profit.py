@@ -537,21 +537,53 @@ def sku_summary(rows: list[dict]) -> dict:
             "_order_ids": set(),
             "_net_revenue": Decimal("0"),
             "_net_profit": Decimal("0"),
+            "_after_sales_order_ids": set(),
         })
         # Multiple detail rows for the same SKU in one order are still one
         # SKU-order relationship, not multiple orders.
         bucket["_order_ids"].add(item["订单编号"])
         bucket["_net_revenue"] += Decimal(calc["订单净收入(元)"])
         bucket["_net_profit"] += Decimal(calc["净利润(元)"])
+        if item["订单状态"] in ("售后中", "已退款") or Decimal(item["售后退款(元)"]) > 0:
+            bucket["_after_sales_order_ids"].add(item["订单编号"])
     return {
         key: {
             "商品/SKU": value["商品/SKU"],
             "订单数": len(value["_order_ids"]),
+            "售后订单数": len(value["_after_sales_order_ids"]),
             "净收入(元)": _money(value["_net_revenue"], "SKU净收入"),
             "净利润(元)": _money(value["_net_profit"], "SKU净利润"),
         }
         for key, value in grouped.items()
     }
+
+def format_sku_summary_lines(rows: list[dict]) -> list[str]:
+    """Format a readable, privacy-safe SKU performance summary for the desktop UI."""
+    lines = []
+    for sku, item in sorted(sku_summary(rows).items()):
+        orders = int(item["订单数"])
+        after_sales = int(item["售后订单数"])
+        after_rate = (
+            (Decimal(after_sales) / Decimal(orders) * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if orders else Decimal("0.00")
+        )
+        revenue = Decimal(item["净收入(元)"])
+        profit = Decimal(item["净利润(元)"])
+        margin = (
+            (profit / revenue * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if revenue != 0 else None
+        )
+        margin_text = "未计算（净收入为零）" if margin is None else f"{margin}%"
+        lines.append(
+            f"{sku}｜订单 {orders} 笔｜售后 {after_sales} 笔（{after_rate}%）｜"
+            f"净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}｜净利率 {margin_text}"
+        )
+    return lines
+
 
 def default_data_path():
     base = os.getenv("LOCALAPPDATA") or str(Path.home())
@@ -599,7 +631,7 @@ if __name__ == "__main__":
 
 def export_sku_summary_csv(rows: list[dict], path) -> None:
     """Write a privacy-safe per-SKU aggregate report as UTF-8 BOM CSV."""
-    fields = ("商品/SKU", "订单数", "净收入(元)", "净利润(元)", "净利润率(%)")
+    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "净收入(元)", "净利润(元)", "净利润率(%)")
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
@@ -612,6 +644,8 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
         writer.writerow({
             "商品/SKU": _safe_csv_text(sku),
             "订单数": item["订单数"],
+            "售后订单数": item["售后订单数"],
+            "售后订单率(%)": format((Decimal(item["售后订单数"]) / Decimal(item["订单数"]) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f") if item["订单数"] else "",
             "净收入(元)": item["净收入(元)"],
             "净利润(元)": item["净利润(元)"],
             "净利润率(%)": (

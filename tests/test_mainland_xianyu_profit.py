@@ -103,7 +103,7 @@ def test_validate_rows_rejects_duplicate_record_ids():
 
 def test_csv_roundtrip_has_bom_and_formula_safe_text(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
-        "\ufeff=HYPERLINK(https://bad.example,x)",
+    store.add(sample(**{"商品/SKU": "\ufeff=HYPERLINK(https://bad.example,x)"}))
     csv_path = tmp_path / "orders.csv"
     store.export_csv(csv_path)
     raw = csv_path.read_bytes()

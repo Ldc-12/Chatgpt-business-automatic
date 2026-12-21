@@ -186,7 +186,7 @@ def break_even_price(non_platform_costs, fee_rate_pct, fixed_fee=0) -> str:
 
 def _safe_csv_text(value) -> str:
     text = str(value if value is not None else "")
-    probe = text.lstrip(" \t\r\n")
+    probe = text.lstrip().lstrip("\ufeff").lstrip()
     if probe[:1] in ("=", "+", "-", "@"):
         return "'" + text
     return text

@@ -507,9 +507,9 @@ def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
 
 def test_sku_summary_csv_formula_guard_handles_all_formula_prefixes_and_bom(tmp_path):
     dangerous_values = [
-        "=1+1", " +1+1", "\\t-1+1", "\\r@SUM(A1:A2)",
-        "\\ufeff=HYPERLINK(\\\"https://bad.example\\\",\\\"x\\\")",
-        "\\u2003+CMD()",
+        "=1+1", " +1+1", "\t-1+1", "\r@SUM(A1:A2)",
+        "\ufeff=HYPERLINK(\\\"https://bad.example\\\",\\\"x\\\")",
+        "\u2003+CMD()",
     ]
     rows = [
         sample(**{

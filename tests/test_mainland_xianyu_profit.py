@@ -103,7 +103,7 @@ def test_validate_rows_rejects_duplicate_record_ids():
 
 def test_csv_roundtrip_has_bom_and_formula_safe_text(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
-    store.add(sample(**{"商品/SKU": "=HYPERLINK(\"https://bad.example\",\"click\")"}))
+        "\ufeff=HYPERLINK(https://bad.example,x)",
     csv_path = tmp_path / "orders.csv"
     store.export_csv(csv_path)
     raw = csv_path.read_bytes()
@@ -503,3 +503,27 @@ def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
     assert any("售后商品" in line and "净利率" in line for line in lines)
     assert any("零净收入商品" in line and "未计算（净收入为零）" in line for line in lines)
     assert all("UI-ORDER-" not in line and "UI-1" not in line for line in lines)
+
+
+def test_sku_summary_csv_formula_guard_handles_all_formula_prefixes_and_bom(tmp_path):
+    dangerous_values = [
+        "=1+1", " +1+1", "\t-1+1", "\r@SUM(A1:A2)",
+        "\ufeff=HYPERLINK(\\\"https://bad.example\\\",\\\"x\\\")",
+        "\u2003+CMD()",
+    ]
+    rows = [
+        sample(**{
+            "记录编号": f"FORMULA-{index}",
+            "订单编号": f"FORMULA-ORDER-{index}",
+            "商品/SKU": value,
+            "买家实付金额(元)": "10",
+            "商品成本(元)": "1",
+            "实际平台费用(元)": "0",
+        })
+        for index, value in enumerate(dangerous_values)
+    ]
+    path = tmp_path / "formula-prefixes.csv"
+    module.export_sku_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = [row["商品/SKU"] for row in csv.DictReader(handle)]
+    assert exported == ["'" + value for value in dangerous_values]

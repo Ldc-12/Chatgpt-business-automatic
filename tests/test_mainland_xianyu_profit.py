@@ -137,7 +137,7 @@ def test_sku_summary_csv_formula_guard_handles_unicode_whitespace_and_bom(tmp_pa
     module.export_sku_summary_csv(rows, path)
     with path.open(encoding="utf-8-sig", newline="") as handle:
         exported = [row["商品/SKU"] for row in csv.DictReader(handle)]
-    assert exported == [
+    expected = [
         "'=1+1",
         "'+1+1",
         "'-1+1",
@@ -145,6 +145,8 @@ def test_sku_summary_csv_formula_guard_handles_unicode_whitespace_and_bom(tmp_pa
         "'\ufeff=HYPERLINK(\"https://bad.example\",\"x\")",
         "'+CMD()",
     ]
+    # SKU summary export is sorted by SKU, not by the input row order.
+    assert sorted(exported) == sorted(expected)
 
 
 def test_csv_import_rejects_bad_rows_and_duplicate_records_atomically(tmp_path):

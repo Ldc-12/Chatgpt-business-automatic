@@ -103,15 +103,48 @@ def test_validate_rows_rejects_duplicate_record_ids():
 
 def test_csv_roundtrip_has_bom_and_formula_safe_text(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
-    store.add(sample(**{"商品/SKU": "=HYPERLINK(\"https://bad.example\",\"click\")"}))
+    store.add(sample(**{"商品/SKU": "\ufeff=HYPERLINK(\"https://bad.example\",\"click\")"}))
     csv_path = tmp_path / "orders.csv"
     store.export_csv(csv_path)
     raw = csv_path.read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf")
-    assert "'=HYPERLINK" in raw.decode("utf-8-sig")
+    with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))["商品/SKU"]
+    assert exported.startswith("'\ufeff=HYPERLINK")
     imported = module.OrderStore(tmp_path / "imported.json")
     assert imported.import_csv(csv_path) == 1
-    assert imported.rows[0]["商品/SKU"].startswith("'=")
+    assert imported.rows[0]["商品/SKU"].startswith("'\ufeff=")
+
+
+def test_sku_summary_csv_formula_guard_handles_unicode_whitespace_and_bom(tmp_path):
+    dangerous_values = [
+        "=1+1",
+        " +1+1",
+        "\t-1+1",
+        "\r@SUM(A1:A2)",
+        "\ufeff=HYPERLINK(\"https://bad.example\",\"x\")",
+        "\u2003+CMD()",
+    ]
+    rows = [
+        sample(**{
+            "记录编号": f"FORMULA-{index}",
+            "订单编号": f"FORMULA-ORDER-{index}",
+            "商品/SKU": value,
+        })
+        for index, value in enumerate(dangerous_values)
+    ]
+    path = tmp_path / "formula-prefixes.csv"
+    module.export_sku_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = [row["商品/SKU"] for row in csv.DictReader(handle)]
+    assert exported == [
+        "'=1+1",
+        "'+1+1",
+        "'-1+1",
+        "'@SUM(A1:A2)",
+        "'\ufeff=HYPERLINK(\"https://bad.example\",\"x\")",
+        "'+CMD()",
+    ]
 
 
 def test_csv_import_rejects_bad_rows_and_duplicate_records_atomically(tmp_path):

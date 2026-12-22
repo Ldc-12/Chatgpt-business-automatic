@@ -1,3 +1,14 @@
+# Automation checkpoint — 2026-12-22 (CSV formula safety fix in review)
+
+- Main HEAD at inspection: `0577ccd4da1c0bb6def032e265c18cf89ccde226`. Open PRs: #232 (formula-injection guard), #233 (release checkpoint), #234 (repair test fixture indentation). PR #234 Mainland Windows #728 failed in the Xianyu profit job: **168 passed, 2 failed**. The log shows the round-trip assertion expected the BOM to disappear after the protective apostrophe, and the SKU summary test expected original leading whitespace although row normalization strips it. PR #232 Mainland Windows #727 failed during test collection with an `IndentationError` at `tests/test_mainland_xianyu_profit.py:106`. Neither PR is merge-ready.
+- New isolated PR will harden `_safe_csv_text` to inspect past Unicode whitespace and leading BOM while preserving the original SKU string after a protective apostrophe. Regression tests assert normalized values and the BOM-preserving output. A Chinese safety note documents the export behavior and import caveat.
+- Main release evidence remains Main #723 / commit `3ec8d3a042acbdc939787b7e32ca0d6317eddc62` as recorded below; this is the latest verified Windows package in the ledger, not a package built from the newer documentation HEAD. Do not label it a build of current HEAD `0577ccd4...`.
+- ABE scheduled run [#675](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/50937007550) on current main HEAD: build/deploy **2/2 succeeded**; Pages artifact `17494744166`, digest `sha256:3919b38367ae54cecbef4a906371d9830775997377b306fa0e3837f2000493d0`. ABE test step succeeded; the run logs/artifact need further content inspection before claiming the artifact payload was independently validated.
+- License mismatch remains: embedded key in `src/license.py` DER SHA256 `B64663DA16A11E9E927D2FAE897973373ADBEA81B45D300C208ACF4F2896E741`; configured key in `config/mainland_license_public_key.pem` DER SHA256 `7AEA3764E5D59B0C2502CCD302CBBBBC79CD96555AE2D5472477B5E473A2E961`. No private key accessed, requested, generated, guessed, uploaded or replaced. Genuine Windows GUI/data/backup acceptance and seller-key match plus real activation/restart remain outstanding.
+- Release status: **PENDING FINAL ACCEPTANCE**.
+
+---
+
 # Release checkpoint — 2026-12-20 (Main #723; PR #227 merged; customer package independently reconstructed)
 
 - Current main HEAD: `3ec8d3a042acbdc939787b7e32ca0d6317eddc62`, merge result containing the SKU after-sales order-rate and desktop summary feature. The after-sales rate counts unique order IDs per SKU; same-order multi-line details count once; a SKU's order is after-sales when any detail is marked after-sales/refunded or has a positive refund. SKU CSV and desktop summary show after-sales count/rate and net margin. Manual 27 sections 19–20 document the metric and desktop view.

@@ -192,6 +192,33 @@ def test_backup_restore_checks_sha256_before_replacing_data(tmp_path):
     assert target.rows == before
 
 
+def test_restore_rejects_oversized_backup_without_changing_current_data(tmp_path):
+    target = module.OrderStore(tmp_path / "target.json")
+    target.add(sample())
+    before = list(target.rows)
+    oversized = tmp_path / "oversized-backup.json"
+    with oversized.open("wb") as handle:
+        handle.truncate(module.MAX_BACKUP_BYTES + 1)
+    with pytest.raises(ValueError, match="50 MiB"):
+        target.restore(oversized)
+    assert target.rows == before
+
+
+def test_restore_rejects_backup_with_too_many_rows_without_changing_current_data(tmp_path, monkeypatch):
+    source = module.OrderStore(tmp_path / "source.json")
+    source.add(sample())
+    source.add(sample(**{"记录编号": "XY-002", "订单编号": "XY-ORDER-002"}))
+    backup = tmp_path / "two-orders.json"
+    source.backup(backup)
+    target = module.OrderStore(tmp_path / "target.json")
+    target.add(sample(**{"记录编号": "XY-OLD", "订单编号": "XY-OLD-ORDER"}))
+    before = list(target.rows)
+    monkeypatch.setattr(module, "MAX_BACKUP_ROWS", 1)
+    with pytest.raises(ValueError, match="100000 条"):
+        target.restore(backup)
+    assert target.rows == before
+
+
 def test_failed_atomic_replace_preserves_original_file(tmp_path, monkeypatch):
     path = tmp_path / "orders.json"
     store = module.OrderStore(path)

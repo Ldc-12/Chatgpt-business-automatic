@@ -19,6 +19,8 @@ MAX_NUMERIC_ABS = Decimal("1000000000")
 MAX_NUMERIC_TEXT_LENGTH = 64
 MAX_CSV_BYTES = 50 * 1024 * 1024
 MAX_CSV_ROWS = 100000
+MAX_BACKUP_BYTES = 50 * 1024 * 1024
+MAX_BACKUP_ROWS = 100000
 STATUSES = ("交易中", "已完成", "售后中", "已退款", "已关闭")
 FIELDS = (
     "记录编号", "订单编号", "成交日期", "商品/SKU", "买家备注",
@@ -355,7 +357,19 @@ class OrderStore:
 
     def restore(self, path):
         try:
-            payload = json.loads(Path(path).read_text(encoding="utf-8"))
+            source = Path(path)
+            if source.stat().st_size > MAX_BACKUP_BYTES:
+                raise ValueError("备份文件超过 50 MiB 安全上限")
+            # Bound the actual read too: the file may grow after stat().
+            with source.open("rb") as handle:
+                raw = handle.read(MAX_BACKUP_BYTES + 1)
+            if len(raw) > MAX_BACKUP_BYTES:
+                raise ValueError("备份文件超过 50 MiB 安全上限")
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ValueError("备份文件必须使用 UTF-8 编码") from exc
+            payload = json.loads(text)
             if (
                 not isinstance(payload, dict)
                 or payload.get("format") != BACKUP_FORMAT
@@ -364,6 +378,8 @@ class OrderStore:
                 or not isinstance(payload.get("sha256"), str)
             ):
                 raise ValueError("备份文件格式或版本不受支持")
+            if len(payload["orders"]) > MAX_BACKUP_ROWS:
+                raise ValueError("备份记录超过 100000 条安全上限")
             canonical = json.dumps(payload["orders"], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
             actual = hashlib.sha256(canonical).hexdigest()
             if not hmac.compare_digest(actual, payload["sha256"]):

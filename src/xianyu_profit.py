@@ -421,15 +421,31 @@ def monthly_summary(rows: list[dict]) -> dict:
         if item["订单状态"] in ("售后中", "已退款") or Decimal(item["售后退款(元)"]) > 0:
             bucket["_after_sales_order_ids"].add(item["订单编号"])
     money_fields = ("买家实付(元)", "售后退款(元)", "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)")
-    return {
-        key: {
+    result = {}
+    for key, value in grouped.items():
+        order_count = len(value["_order_ids"])
+        after_sales_count = len(value["_after_sales_order_ids"])
+        net_revenue = value["净收入(元)"]
+        net_profit = value["净利润(元)"]
+        after_sales_rate = (
+            (Decimal(after_sales_count) / Decimal(order_count) * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ) if order_count else None
+        )
+        profit_margin = (
+            (net_profit / net_revenue * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ) if net_revenue > 0 else None
+        )
+        result[key] = {
             "月份": value["月份"],
-            "订单数": len(value["_order_ids"]),
-            "售后订单数": len(value["_after_sales_order_ids"]),
+            "订单数": order_count,
+            "售后订单数": after_sales_count,
+            "售后订单率(%)": "" if after_sales_rate is None else format(after_sales_rate, "f"),
+            "净利润率(%)": "" if profit_margin is None else format(profit_margin, "f"),
             **{field: _money(value[field], field) for field in money_fields},
         }
-        for key, value in grouped.items()
-    }
+    return result
 
 
 
@@ -526,8 +542,8 @@ def quarterly_summary(rows: list[dict]) -> dict:
 def export_monthly_summary_csv(rows: list[dict], path) -> None:
     """Write an aggregate-only monthly report as UTF-8 BOM CSV."""
     fields = (
-        "月份", "订单数", "售后订单数", "买家实付(元)", "售后退款(元)",
-        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)",
+        "月份", "订单数", "售后订单数", "售后订单率(%)", "买家实付(元)", "售后退款(元)",
+        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "净利润率(%)",
     )
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")

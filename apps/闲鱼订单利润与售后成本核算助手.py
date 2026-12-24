@@ -186,10 +186,11 @@ class App:
         reports = monthly_summary(self.store.rows)
         lines = []
         for month, item in sorted(reports.items()):
+            margin = item["净利润率(%)"] or "未计算（净收入为零）"
             lines.append(
-                f"{month}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔\n"
+                f"{month}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔（{item['售后订单率(%)']}%）\n"
                 f"净收入 ¥{item['净收入(元)']}｜成本支出 ¥{item['成本支出(元)']}｜"
-                f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
+                f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}｜净利率 {margin}"
             )
         messagebox.showinfo("月度利润汇总", "\n\n".join(lines))
 

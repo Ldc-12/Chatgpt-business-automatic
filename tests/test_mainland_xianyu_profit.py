@@ -332,6 +332,47 @@ def test_quarterly_summary_handles_empty_rows():
     assert module.quarterly_summary([]) == {}
 
 
+
+def test_monthly_summary_exposes_after_sales_rate_and_profit_margin_with_zero_revenue_guard():
+    rows = [
+        sample(**{
+            "记录编号": "MONTH-RATE-1", "订单编号": "MONTH-RATE-ORDER",
+            "成交日期": "2026-11-05", "商品/SKU": "月报商品A",
+            "买家实付金额(元)": "100", "商品成本(元)": "20",
+            "包装成本(元)": "0", "发货运费(元)": "0", "平台费率(%)": "0",
+            "平台固定费用(元)": "0", "实际平台费用(元)": "0", "推广费用(元)": "0",
+            "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0",
+            "售后回收金额(元)": "0", "订单状态": "已完成",
+        }),
+        sample(**{
+            "记录编号": "MONTH-RATE-2", "订单编号": "MONTH-RATE-ORDER",
+            "成交日期": "2026-11-05", "商品/SKU": "月报商品B",
+            "买家实付金额(元)": "20", "商品成本(元)": "5",
+            "包装成本(元)": "0", "发货运费(元)": "0", "平台费率(%)": "0",
+            "平台固定费用(元)": "0", "实际平台费用(元)": "0", "推广费用(元)": "0",
+            "售后退款(元)": "20", "售后补偿(元)": "0", "退货运费(元)": "0",
+            "售后回收金额(元)": "0", "订单状态": "已退款",
+        }),
+        sample(**{
+            "记录编号": "MONTH-ZERO-1", "订单编号": "MONTH-ZERO-ORDER",
+            "成交日期": "2026-12-01", "商品/SKU": "零净收入商品",
+            "买家实付金额(元)": "10", "商品成本(元)": "0",
+            "实际平台费用(元)": "0", "售后退款(元)": "10", "订单状态": "已退款",
+        }),
+    ]
+    monthly = module.monthly_summary(rows)
+    november = monthly["2026-11"]
+    assert november["订单数"] == 1
+    assert november["售后订单数"] == 1
+    assert november["售后订单率(%)"] == "100.00"
+    assert november["净收入(元)"] == "100.00"
+    assert november["净利润(元)"] == "75.00"
+    assert november["净利润率(%)"] == "75.00"
+    december = monthly["2026-12"]
+    assert december["净收入(元)"] == "0.00"
+    assert december["净利润率(%)"] == ""
+
+
 def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
     store.add(sample(**{"订单编号": "PRIVATE-ORDER-001", "买家备注": "PRIVATE-BUYER"}))
@@ -342,6 +383,7 @@ def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     text = raw.decode("utf-8-sig")
     assert "2026-11" in text
     assert "订单数" in text and "净利润(元)" in text
+    assert "售后订单率(%)" in text and "净利润率(%)" in text
     assert "PRIVATE-ORDER-001" not in text
     assert "PRIVATE-BUYER" not in text
 

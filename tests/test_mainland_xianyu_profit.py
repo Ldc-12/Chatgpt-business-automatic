@@ -173,6 +173,30 @@ def test_csv_import_rejects_bad_rows_and_duplicate_records_atomically(tmp_path):
     assert store.rows == before
 
 
+def test_csv_import_summarizes_many_duplicate_ids_without_partial_write(tmp_path):
+    store = module.OrderStore(tmp_path / "orders.json")
+    existing = [
+        sample(**{"记录编号": f"XY-{index:03d}", "订单编号": f"ORDER-{index:03d}"})
+        for index in range(12)
+    ]
+    for row in existing:
+        store.add(row)
+    before = list(store.rows)
+    duplicate = tmp_path / "many-duplicates.csv"
+    with duplicate.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=module.FIELDS)
+        writer.writeheader()
+        writer.writerows(existing)
+
+    with pytest.raises(ValueError) as exc:
+        store.import_csv(duplicate)
+    message = str(exc.value)
+    assert "12 个" in message
+    assert "XY-000" in message and "XY-009" in message
+    assert "XY-010" not in message and "XY-011" not in message
+    assert store.rows == before
+
+
 def test_backup_restore_checks_sha256_before_replacing_data(tmp_path):
     source = module.OrderStore(tmp_path / "source.json")
     source.add(sample())

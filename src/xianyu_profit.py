@@ -325,7 +325,13 @@ class OrderStore:
         existing = {row["记录编号"] for row in self.rows}
         duplicates = existing.intersection(row["记录编号"] for row in incoming)
         if duplicates:
-            raise ValueError("导入包含已存在记录编号，整批未导入：" + "、".join(sorted(duplicates)))
+            duplicate_ids = sorted(duplicates)
+            sample_ids = "、".join(duplicate_ids[:10])
+            remainder = f" 等共 {len(duplicate_ids)} 个" if len(duplicate_ids) > 10 else ""
+            raise ValueError(
+                f"导入包含已存在记录编号（{len(duplicate_ids)} 个），整批未导入。"
+                f"重复编号示例：{sample_ids}{remainder}"
+            )
         updated = self.rows + incoming
         self.validate_rows(updated)
         self.save(updated)

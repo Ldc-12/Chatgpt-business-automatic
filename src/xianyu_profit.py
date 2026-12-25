@@ -593,6 +593,10 @@ def sku_summary(rows: list[dict]) -> dict:
             "售后订单数": len(value["_after_sales_order_ids"]),
             "净收入(元)": _money(value["_net_revenue"], "SKU净收入"),
             "净利润(元)": _money(value["_net_profit"], "SKU净利润"),
+            "单均净利润(元)": _money(
+                value["_net_profit"] / Decimal(len(value["_order_ids"])),
+                "SKU单均净利润",
+            ),
         }
         for key, value in grouped.items()
     }
@@ -620,7 +624,8 @@ def format_sku_summary_lines(rows: list[dict]) -> list[str]:
         margin_text = "未计算（净收入为零）" if margin is None else f"{margin}%"
         lines.append(
             f"{sku}｜订单 {orders} 笔｜售后 {after_sales} 笔（{after_rate}%）｜"
-            f"净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}｜净利率 {margin_text}"
+            f"净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}｜"
+            f"单均净利润 ¥{item['单均净利润(元)']}｜净利率 {margin_text}"
         )
     return lines
 
@@ -671,7 +676,7 @@ if __name__ == "__main__":
 
 def export_sku_summary_csv(rows: list[dict], path) -> None:
     """Write a privacy-safe per-SKU aggregate report as UTF-8 BOM CSV."""
-    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "净收入(元)", "净利润(元)", "净利润率(%)")
+    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "净收入(元)", "净利润(元)", "单均净利润(元)", "净利润率(%)")
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
@@ -688,6 +693,7 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
             "售后订单率(%)": format((Decimal(item["售后订单数"]) / Decimal(item["订单数"]) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f") if item["订单数"] else "",
             "净收入(元)": item["净收入(元)"],
             "净利润(元)": item["净利润(元)"],
+            "单均净利润(元)": item["单均净利润(元)"],
             "净利润率(%)": (
                 format(
                     (Decimal(item["净利润(元)"]) / Decimal(item["净收入(元)"]) * Decimal("100")).quantize(

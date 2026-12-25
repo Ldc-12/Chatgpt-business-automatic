@@ -60,6 +60,7 @@ def test_monthly_and_sku_summaries_group_orders():
     sku = module.sku_summary(rows)
     assert sku["二手蓝牙耳机"]["订单数"] == 2
     assert sku["二手蓝牙耳机"]["净利润(元)"] == "80.50"
+    assert sku["二手蓝牙耳机"]["单均净利润(元)"] == "40.25"
 
 
 @pytest.mark.parametrize(
@@ -563,6 +564,7 @@ def test_sku_summary_csv_includes_profit_margin_and_leaves_zero_revenue_blank(tm
     assert records["正收入商品"]["净收入(元)"] == "100.00"
     assert records["正收入商品"]["净利润(元)"] == "75.00"
     assert records["正收入商品"]["净利润率(%)"] == "75.00"
+    assert records["正收入商品"]["单均净利润(元)"] == "75.00"
     assert records["零净收入商品"]["净收入(元)"] == "0.00"
     assert records["零净收入商品"]["净利润率(%)"] == ""
 
@@ -605,5 +607,6 @@ def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
     lines = module.format_sku_summary_lines(rows)
     assert any("售后商品" in line and "售后 1 笔（100.00%）" in line for line in lines)
     assert any("售后商品" in line and "净利率" in line for line in lines)
+    assert any("售后商品" in line and "单均净利润 ¥" in line for line in lines)
     assert any("零净收入商品" in line and "未计算（净收入为零）" in line for line in lines)
     assert all("UI-ORDER-" not in line and "UI-1" not in line for line in lines)

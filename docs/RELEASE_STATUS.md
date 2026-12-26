@@ -1,4 +1,4 @@
-# Follow-up — 2026-12-26 (Main #? current main verified; PR #245 refund ratio enhancement in validation)
+# Follow-up — 2026-12-26 (Mainland Windows #51883587201 and ABE #51905919051 verified; PR #245 in validation)
 
 - Verified current main HEAD: `d11f69166e0cf791cb406c5b52b7feeb26dbfd5d`, commit message `fix: summarize duplicate CSV import IDs`, committed 2026-12-26 02:24:13 UTC. All open PRs query returned **0 open PRs** before this checkpoint's new PR #245 was created.
 - Main Mainland Windows EXE [run 51883587201](https://github.com/Ldc-12/Chatgpt-business-automatic/actions/runs/51883587201), head `d11f69166e0cf791cb406c5b52b7feeb26dbfd5d`, completed successfully; REST jobs endpoint returned **30/30 jobs completed successfully**, zero failed. Xianyu profit job `160408456142`: **175 tests passed in 2.86s**, `SELF_TEST_OK`, PyInstaller 6.22.3, frozen EXE self-test `FROZEN_EXE_SELF_TEST_OK` exit 0; standalone Xianyu artifact `17886682694`.

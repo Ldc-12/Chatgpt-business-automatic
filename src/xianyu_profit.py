@@ -321,9 +321,25 @@ class OrderStore:
                 raise ValueError(f"第 {line} 行：{exc}") from exc
             if len(incoming) > MAX_CSV_ROWS:
                 raise ValueError("单次最多导入 100000 条订单记录")
-        self.validate_rows(incoming)
+        seen_ids = set()
+        duplicate_ids = set()
+        for row in incoming:
+            record_id = row["记录编号"]
+            if record_id in seen_ids:
+                duplicate_ids.add(record_id)
+            else:
+                seen_ids.add(record_id)
+        if duplicate_ids:
+            duplicate_ids = sorted(duplicate_ids)
+            sample_ids = "、".join(duplicate_ids[:10])
+            remainder = f" 等共 {len(duplicate_ids)} 个" if len(duplicate_ids) > 10 else ""
+            raise ValueError(
+                f"CSV 文件内部存在重复记录编号（{len(duplicate_ids)} 个），整批未导入。"
+                f"重复编号示例：{sample_ids}{remainder}"
+            )
+
         existing = {row["记录编号"] for row in self.rows}
-        duplicates = existing.intersection(row["记录编号"] for row in incoming)
+        duplicates = existing.intersection(seen_ids)
         if duplicates:
             duplicate_ids = sorted(duplicates)
             sample_ids = "、".join(duplicate_ids[:10])

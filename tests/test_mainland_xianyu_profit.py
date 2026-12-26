@@ -61,6 +61,8 @@ def test_monthly_and_sku_summaries_group_orders():
     assert sku["二手蓝牙耳机"]["订单数"] == 2
     assert sku["二手蓝牙耳机"]["净利润(元)"] == "80.50"
     assert sku["二手蓝牙耳机"]["单均净利润(元)"] == "40.25"
+    assert sku["二手蓝牙耳机"]["售后退款占比(%)"] == "5.56"
+    assert monthly["2026-11"]["售后退款占比(%)"] == "10.00"
 
 
 @pytest.mark.parametrize(
@@ -658,3 +660,18 @@ def test_sku_summary_ui_includes_after_sales_rate_and_profit_margin():
     assert any("售后商品" in line and "单均净利润 ¥" in line for line in lines)
     assert any("零净收入商品" in line and "未计算（净收入为零）" in line for line in lines)
     assert all("UI-ORDER-" not in line and "UI-1" not in line for line in lines)
+
+
+def test_refund_amount_ratio_zero_gross_guard_and_csv_export(tmp_path):
+    row = sample(**{
+        "记录编号": "ZERO-GROSS", "订单编号": "ZERO-GROSS-ORDER",
+        "买家实付金额(元)": "0", "商品成本(元)": "0",
+        "售后退款(元)": "0", "实际平台费用(元)": "0",
+    })
+    assert module.monthly_summary([row])["2026-11"]["售后退款占比(%)"] == ""
+    assert module.sku_summary([row])["二手蓝牙耳机"]["售后退款占比(%)"] == ""
+    path = tmp_path / "sku.csv"
+    module.export_sku_summary_csv([row], path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["售后退款占比(%)"] == ""

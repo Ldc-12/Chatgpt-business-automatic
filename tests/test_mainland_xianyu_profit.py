@@ -426,7 +426,23 @@ def test_monthly_summary_exposes_after_sales_rate_and_profit_margin_with_zero_re
 
 def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     store = module.OrderStore(tmp_path / "orders.json")
-    store.add(sample(**{"订单编号": "PRIVATE-ORDER-001", "买家备注": "PRIVATE-BUYER"}))
+    store.add(sample(**{
+        "记录编号": "MONTHLY-REFUND-CSV",
+        "订单编号": "PRIVATE-ORDER-001",
+        "买家备注": "PRIVATE-BUYER",
+        "买家实付金额(元)": "100",
+        "售后退款(元)": "12.5",
+        "商品成本(元)": "20",
+        "包装成本(元)": "0",
+        "发货运费(元)": "0",
+        "平台费率(%)": "0",
+        "平台固定费用(元)": "0",
+        "实际平台费用(元)": "0",
+        "推广费用(元)": "0",
+        "售后补偿(元)": "0",
+        "退货运费(元)": "0",
+        "售后回收金额(元)": "0",
+    }))
     path = tmp_path / "monthly.csv"
     module.export_monthly_summary_csv(store.rows, path)
     raw = path.read_bytes()
@@ -435,6 +451,10 @@ def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     assert "2026-11" in text
     assert "订单数" in text and "净利润(元)" in text
     assert "售后订单率(%)" in text and "净利润率(%)" in text
+    assert "售后退款占比(%)" in text
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        monthly_row = next(csv.DictReader(handle))
+    assert monthly_row["售后退款占比(%)"] == "12.50"
     assert "PRIVATE-ORDER-001" not in text
     assert "PRIVATE-BUYER" not in text
 

@@ -37,6 +37,9 @@
 - Open documentation PR #246 records the previous checkpoint but its PR #245 status says queued and is now stale after PR #245 merged. PR #246 was closed as stale on 2026-12-27; this PR #248 supersedes its checkpoint.
 - Authorization remains **PENDING FINAL ACCEPTANCE**. Embedded Ed25519 public key in `src/license.py` and `config/mainland_license_public_key.pem` remain mismatched (DER SHA256 prefixes `B64663DA` vs `7AEA3764`). No private key was accessed, requested, generated, guessed, uploaded or replaced. Genuine Windows GUI/use, backup/restore, seller-key match, and real issue/activate/close/restart validation remain outstanding.
 
+
+- Additional current-main Main #749 Xianyu product artifact inspection: artifact `17972068368`, downloaded locally. Outer ZIP **29,629,754 bytes**, SHA256 `9d39a20f1fb0af36ce9b47c0d4a5ad47800228950313e5ac7d72c1f2357109f6`, CRC passed; contains standalone EXE and nested delivery ZIP. Inner ZIP **14,809,262 bytes**, SHA256 `ad5d43dd346ca26a64e6a3f2e6c20dfc39811eecedfd474b0aad0e0aa41d82de`, CRC passed; contains EXE, UTF-8 README and manual 27. EXE **15,090,869 bytes**, SHA256 `7fd3caaa4d35d8e0fd75d1428d31d80bbb895e1c1b64a3df4bf68e87ef356d32`. This is the current-main single-product build artifact, not the full 47-product customer package.
+
 ---
 
 # Follow-up — 2026-12-23 (PR #238 merged; post-merge Windows build queued)

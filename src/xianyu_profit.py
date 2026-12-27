@@ -426,6 +426,7 @@ def monthly_summary(rows: list[dict]) -> dict:
             "_after_sales_order_ids": set(),
             "买家实付(元)": Decimal("0"),
             "售后退款(元)": Decimal("0"),
+            "买家实付基数(元)": Decimal("0"),
             "净收入(元)": Decimal("0"),
             "成本支出(元)": Decimal("0"),
             "售后回收(元)": Decimal("0"),
@@ -435,6 +436,7 @@ def monthly_summary(rows: list[dict]) -> dict:
         # Count the order once while still summing every detail's money.
         bucket["_order_ids"].add(item["订单编号"])
         bucket["买家实付(元)"] += Decimal(calc["买家实付金额(元)"])
+        bucket["买家实付基数(元)"] += Decimal(calc["买家实付金额(元)"])
         bucket["售后退款(元)"] += Decimal(calc["售后退款(元)"])
         bucket["净收入(元)"] += Decimal(calc["订单净收入(元)"])
         bucket["成本支出(元)"] += Decimal(calc["成本支出(元)"])
@@ -464,6 +466,10 @@ def monthly_summary(rows: list[dict]) -> dict:
             "订单数": order_count,
             "售后订单数": after_sales_count,
             "售后订单率(%)": "" if after_sales_rate is None else format(after_sales_rate, "f"),
+            "售后退款占比(%)": (
+                format((value["售后退款(元)"] / value["买家实付基数(元)"] * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+                if value["买家实付基数(元)"] > 0 else ""
+            ),
             "净利润率(%)": "" if profit_margin is None else format(profit_margin, "f"),
             **{field: _money(value[field], field) for field in money_fields},
         }
@@ -564,7 +570,7 @@ def quarterly_summary(rows: list[dict]) -> dict:
 def export_monthly_summary_csv(rows: list[dict], path) -> None:
     """Write an aggregate-only monthly report as UTF-8 BOM CSV."""
     fields = (
-        "月份", "订单数", "售后订单数", "售后订单率(%)", "买家实付(元)", "售后退款(元)",
+        "月份", "订单数", "售后订单数", "售后订单率(%)", "买家实付(元)", "售后退款(元)", "售后退款占比(%)",
         "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "净利润率(%)",
     )
     buffer = io.StringIO(newline="")
@@ -597,6 +603,8 @@ def sku_summary(rows: list[dict]) -> dict:
         bucket = grouped.setdefault(key, {
             "商品/SKU": key,
             "_order_ids": set(),
+            "_gross_paid": Decimal("0"),
+            "_refund": Decimal("0"),
             "_net_revenue": Decimal("0"),
             "_net_profit": Decimal("0"),
             "_after_sales_order_ids": set(),
@@ -604,6 +612,8 @@ def sku_summary(rows: list[dict]) -> dict:
         # Multiple detail rows for the same SKU in one order are still one
         # SKU-order relationship, not multiple orders.
         bucket["_order_ids"].add(item["订单编号"])
+        bucket["_gross_paid"] += Decimal(calc["买家实付金额(元)"])
+        bucket["_refund"] += Decimal(calc["售后退款(元)"])
         bucket["_net_revenue"] += Decimal(calc["订单净收入(元)"])
         bucket["_net_profit"] += Decimal(calc["净利润(元)"])
         if item["订单状态"] in ("售后中", "已退款") or Decimal(item["售后退款(元)"]) > 0:
@@ -613,6 +623,10 @@ def sku_summary(rows: list[dict]) -> dict:
             "商品/SKU": value["商品/SKU"],
             "订单数": len(value["_order_ids"]),
             "售后订单数": len(value["_after_sales_order_ids"]),
+            "售后退款占比(%)": (
+                format((value["_refund"] / value["_gross_paid"] * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+                if value["_gross_paid"] > 0 else ""
+            ),
             "净收入(元)": _money(value["_net_revenue"], "SKU净收入"),
             "净利润(元)": _money(value["_net_profit"], "SKU净利润"),
             "单均净利润(元)": _money(
@@ -646,6 +660,7 @@ def format_sku_summary_lines(rows: list[dict]) -> list[str]:
         margin_text = "未计算（净收入为零）" if margin is None else f"{margin}%"
         lines.append(
             f"{sku}｜订单 {orders} 笔｜售后 {after_sales} 笔（{after_rate}%）｜"
+            f"退款占实收 {item['售后退款占比(%)'] + '%' if item['售后退款占比(%)'] else '未计算（实收为零）'}｜"
             f"净收入 ¥{item['净收入(元)']}｜净利润 ¥{item['净利润(元)']}｜"
             f"单均净利润 ¥{item['单均净利润(元)']}｜净利率 {margin_text}"
         )
@@ -698,7 +713,7 @@ if __name__ == "__main__":
 
 def export_sku_summary_csv(rows: list[dict], path) -> None:
     """Write a privacy-safe per-SKU aggregate report as UTF-8 BOM CSV."""
-    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "净收入(元)", "净利润(元)", "单均净利润(元)", "净利润率(%)")
+    fields = ("商品/SKU", "订单数", "售后订单数", "售后订单率(%)", "售后退款占比(%)", "净收入(元)", "净利润(元)", "单均净利润(元)", "净利润率(%)")
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
     writer.writeheader()
@@ -713,6 +728,7 @@ def export_sku_summary_csv(rows: list[dict], path) -> None:
             "订单数": item["订单数"],
             "售后订单数": item["售后订单数"],
             "售后订单率(%)": format((Decimal(item["售后订单数"]) / Decimal(item["订单数"]) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f") if item["订单数"] else "",
+            "售后退款占比(%)": item["售后退款占比(%)"],
             "净收入(元)": item["净收入(元)"],
             "净利润(元)": item["净利润(元)"],
             "单均净利润(元)": item["单均净利润(元)"],

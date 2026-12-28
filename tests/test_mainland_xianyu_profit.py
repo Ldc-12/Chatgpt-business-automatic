@@ -701,3 +701,19 @@ def test_refund_amount_ratio_zero_gross_guard_and_csv_export(tmp_path):
     with path.open(encoding="utf-8-sig", newline="") as handle:
         exported = next(csv.DictReader(handle))
     assert exported["售后退款占比(%)"] == ""
+
+def test_quarterly_refund_ratio_zero_gross_is_blank_in_summary_and_csv(tmp_path):
+    row = sample(**{
+        "记录编号": "QZERO-GROSS", "订单编号": "QZERO-ORDER",
+        "成交日期": "2026-02-15", "买家实付金额(元)": "0",
+        "商品成本(元)": "0", "售后退款(元)": "0",
+        "实际平台费用(元)": "0",
+    })
+    summary = module.quarterly_summary([row])
+    assert summary["2026-Q1"]["售后退款占比(%)"] == ""
+    path = tmp_path / "quarterly-zero.csv"
+    module.export_quarterly_summary_csv([row], path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["季度"] == "2026-Q1"
+    assert exported["售后退款占比(%)"] == ""

@@ -475,10 +475,12 @@ def test_monthly_summary_csv_empty_and_atomic_failure(tmp_path, monkeypatch):
 
 def test_quarterly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     rows = [
-        sample(**{"记录编号": "PRIVATE-LINE-1", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-01-05"}),
-        sample(**{"记录编号": "PRIVATE-LINE-2", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-03-31", "商品/SKU": "第二明细", "买家实付金额(元)": "20", "商品成本(元)": "5"}),
+        sample(**{"记录编号": "PRIVATE-LINE-1", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-01-05", "买家实付金额(元)": "100", "售后退款(元)": "0"}),
+        sample(**{"记录编号": "PRIVATE-LINE-2", "订单编号": "PRIVATE-ORDER-Q1", "买家备注": "PRIVATE-BUYER-Q1", "成交日期": "2026-03-31", "商品/SKU": "第二明细", "买家实付金额(元)": "20", "售后退款(元)": "20", "商品成本(元)": "5"}),
         sample(**{"记录编号": "PRIVATE-LINE-3", "订单编号": "PRIVATE-ORDER-Q2", "买家备注": "PRIVATE-BUYER-Q2", "成交日期": "2026-04-01"}),
     ]
+    quarterly = module.quarterly_summary(rows)
+    assert quarterly["2026-Q1"]["售后退款占比(%)"] == "16.67"
     path = tmp_path / "quarterly.csv"
     module.export_quarterly_summary_csv(rows, path)
     raw = path.read_bytes()
@@ -486,6 +488,10 @@ def test_quarterly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     text = raw.decode("utf-8-sig")
     assert "2026-Q1" in text and "2026-Q2" in text
     assert "订单数" in text and "净利润(元)" in text
+    assert "售后退款占比(%)" in text
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = list(csv.DictReader(handle))
+    assert exported[0]["售后退款占比(%)"] == "16.67"
     assert "PRIVATE-ORDER" not in text
     assert "PRIVATE-BUYER" not in text
     assert "PRIVATE-LINE" not in text

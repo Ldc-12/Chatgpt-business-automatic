@@ -717,3 +717,41 @@ def test_quarterly_refund_ratio_zero_gross_is_blank_in_summary_and_csv(tmp_path)
         exported = next(csv.DictReader(handle))
     assert exported["季度"] == "2026-Q1"
     assert exported["售后退款占比(%)"] == ""
+
+
+def test_quarterly_refund_ratio_uses_weighted_totals_and_unique_order_count(tmp_path):
+    rows = [
+        sample(**{
+            "记录编号": "QWEIGHT-1A", "订单编号": "QWEIGHT-ORDER-1",
+            "成交日期": "2026-01-10", "买家实付金额(元)": "100",
+            "商品成本(元)": "0", "售后退款(元)": "10",
+            "实际平台费用(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "QWEIGHT-1B", "订单编号": "QWEIGHT-ORDER-1",
+            "成交日期": "2026-03-20", "买家实付金额(元)": "300",
+            "商品成本(元)": "0", "售后退款(元)": "0",
+            "实际平台费用(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "QWEIGHT-2", "订单编号": "QWEIGHT-ORDER-2",
+            "成交日期": "2026-02-12", "买家实付金额(元)": "100",
+            "商品成本(元)": "0", "售后退款(元)": "20",
+            "实际平台费用(元)": "0",
+        }),
+    ]
+    summary = module.quarterly_summary(rows)["2026-Q1"]
+    assert summary["订单数"] == 2
+    assert summary["买家实付(元)"] == "500.00"
+    assert summary["售后退款(元)"] == "30.00"
+    # Ratio is total refunds / total gross, not the unweighted mean of row ratios.
+    assert summary["售后退款占比(%)"] == "6.00"
+
+    path = tmp_path / "weighted-quarter.csv"
+    module.export_quarterly_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["订单数"] == "2"
+    assert exported["售后退款占比(%)"] == "6.00"
+    text = path.read_text(encoding="utf-8-sig")
+    assert "QWEIGHT-ORDER" not in text and "QWEIGHT-1A" not in text

@@ -21,6 +21,8 @@ MAX_CSV_BYTES = 50 * 1024 * 1024
 MAX_CSV_ROWS = 100000
 MAX_BACKUP_BYTES = 50 * 1024 * 1024
 MAX_BACKUP_ROWS = 100000
+MAX_LEDGER_BYTES = 50 * 1024 * 1024
+MAX_LEDGER_ROWS = 100000
 STATUSES = ("交易中", "已完成", "售后中", "已退款", "已关闭")
 FIELDS = (
     "记录编号", "订单编号", "成交日期", "商品/SKU", "买家备注",
@@ -237,7 +239,18 @@ class OrderStore:
             self.rows = []
             return
         try:
-            payload = json.loads(self.path.read_text(encoding="utf-8"))
+            if self.path.stat().st_size > MAX_LEDGER_BYTES:
+                raise ValueError("订单台账超过 50 MiB 安全上限")
+            # Bound the actual read too: the file may grow after stat().
+            with self.path.open("rb") as handle:
+                raw = handle.read(MAX_LEDGER_BYTES + 1)
+            if len(raw) > MAX_LEDGER_BYTES:
+                raise ValueError("订单台账超过 50 MiB 安全上限")
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ValueError("订单台账必须使用 UTF-8 编码") from exc
+            payload = json.loads(text)
             if (
                 not isinstance(payload, dict)
                 or payload.get("format") != FORMAT
@@ -245,6 +258,8 @@ class OrderStore:
                 or not isinstance(payload.get("orders"), list)
             ):
                 raise ValueError("订单台账数据格式或版本不受支持")
+            if len(payload["orders"]) > MAX_LEDGER_ROWS:
+                raise ValueError("订单台账超过 100000 条记录安全上限")
             rows = [normalize_order_row(item) for item in payload["orders"]]
             self.validate_rows(rows)
             self.rows = rows

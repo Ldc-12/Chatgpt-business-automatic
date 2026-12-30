@@ -82,6 +82,31 @@ def test_invalid_order_values_are_rejected(overrides, message):
         module.normalize_order_row(sample(**overrides))
 
 
+def test_load_rejects_oversized_ledger_without_modifying_file(tmp_path):
+    path = tmp_path / "orders.json"
+    with path.open("wb") as handle:
+        handle.truncate(module.MAX_LEDGER_BYTES + 1)
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="50 MiB"):
+        module.OrderStore(path)
+    assert path.read_bytes() == original
+
+
+def test_load_rejects_too_many_rows_before_normalizing_or_replacing_file(tmp_path, monkeypatch):
+    path = tmp_path / "orders.json"
+    payload = {
+        "format": module.FORMAT,
+        "version": module.VERSION,
+        "orders": [sample(), sample(**{"记录编号": "XY-002", "订单编号": "XY-ORDER-002"})],
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    original = path.read_bytes()
+    monkeypatch.setattr(module, "MAX_LEDGER_ROWS", 1)
+    with pytest.raises(ValueError, match="100000 条"):
+        module.OrderStore(path)
+    assert path.read_bytes() == original
+
+
 def test_store_persists_updates_deletes_and_rejects_duplicate_ids(tmp_path):
     path = tmp_path / "orders.json"
     store = module.OrderStore(path)

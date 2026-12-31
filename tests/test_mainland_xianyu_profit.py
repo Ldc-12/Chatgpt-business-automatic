@@ -780,3 +780,41 @@ def test_quarterly_refund_ratio_uses_weighted_totals_and_unique_order_count(tmp_
     assert exported["售后退款占比(%)"] == "6.00"
     text = path.read_text(encoding="utf-8-sig")
     assert "QWEIGHT-ORDER" not in text and "QWEIGHT-1A" not in text
+
+
+def test_monthly_summary_includes_average_net_profit_per_unique_order_and_csv(tmp_path):
+    rows = [
+        sample(**{
+            "记录编号": "MONTH-AVG-1A", "订单编号": "MONTH-AVG-ORDER-1",
+            "成交日期": "2026-11-10", "商品/SKU": "甲商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "20",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "MONTH-AVG-1B", "订单编号": "MONTH-AVG-ORDER-1",
+            "成交日期": "2026-11-10", "商品/SKU": "乙商品",
+            "买家实付金额(元)": "50", "商品成本(元)": "10",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "MONTH-AVG-2", "订单编号": "MONTH-AVG-ORDER-2",
+            "成交日期": "2026-11-11", "商品/SKU": "丙商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "40",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+        }),
+    ]
+    summary = module.monthly_summary(rows)["2026-11"]
+    assert summary["订单数"] == 2
+    assert summary["净利润(元)"] == "180.00"
+    assert summary["单均净利润(元)"] == "90.00"
+
+    path = tmp_path / "monthly-average-profit.csv"
+    module.export_monthly_summary_csv(rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["订单数"] == "2"
+    assert exported["单均净利润(元)"] == "90.00"
+    text = raw.decode("utf-8-sig")
+    assert "MONTH-AVG-ORDER" not in text and "MONTH-AVG-1A" not in text

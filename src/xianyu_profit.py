@@ -486,6 +486,7 @@ def monthly_summary(rows: list[dict]) -> dict:
                 if value["买家实付基数(元)"] > 0 else ""
             ),
             "净利润率(%)": "" if profit_margin is None else format(profit_margin, "f"),
+            "单均净利润(元)": _money(net_profit / Decimal(order_count), "月度单均净利润"),
             **{field: _money(value[field], field) for field in money_fields},
         }
     return result
@@ -592,7 +593,7 @@ def export_monthly_summary_csv(rows: list[dict], path) -> None:
     """Write an aggregate-only monthly report as UTF-8 BOM CSV."""
     fields = (
         "月份", "订单数", "售后订单数", "售后订单率(%)", "买家实付(元)", "售后退款(元)", "售后退款占比(%)",
-        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "净利润率(%)",
+        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "单均净利润(元)", "净利润率(%)",
     )
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")

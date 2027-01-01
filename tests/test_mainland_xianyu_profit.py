@@ -824,3 +824,47 @@ def test_monthly_summary_includes_average_net_profit_per_unique_order_and_csv(tm
     assert exported["单均净利润(元)"] == "90.00"
     text = raw.decode("utf-8-sig")
     assert "MONTH-AVG-ORDER" not in text and "MONTH-AVG-1A" not in text
+
+
+def test_quarterly_summary_includes_average_net_profit_per_unique_order_and_csv(tmp_path):
+    rows = [
+        sample(**{
+            "记录编号": "QAVG-1A", "订单编号": "QAVG-ORDER-1",
+            "成交日期": "2026-01-10", "商品/SKU": "甲商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "20",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+            "包装成本(元)": "0", "发货运费(元)": "0", "推广费用(元)": "0",
+            "售后补偿(元)": "0", "退货运费(元)": "0", "售后回收金额(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "QAVG-1B", "订单编号": "QAVG-ORDER-1",
+            "成交日期": "2026-03-20", "商品/SKU": "乙商品",
+            "买家实付金额(元)": "50", "商品成本(元)": "10",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+            "包装成本(元)": "0", "发货运费(元)": "0", "推广费用(元)": "0",
+            "售后补偿(元)": "0", "退货运费(元)": "0", "售后回收金额(元)": "0",
+        }),
+        sample(**{
+            "记录编号": "QAVG-2", "订单编号": "QAVG-ORDER-2",
+            "成交日期": "2026-02-11", "商品/SKU": "丙商品",
+            "买家实付金额(元)": "100", "商品成本(元)": "40",
+            "实际平台费用(元)": "0", "售后退款(元)": "0",
+            "包装成本(元)": "0", "发货运费(元)": "0", "推广费用(元)": "0",
+            "售后补偿(元)": "0", "退货运费(元)": "0", "售后回收金额(元)": "0",
+        }),
+    ]
+    summary = module.quarterly_summary(rows)["2026-Q1"]
+    assert summary["订单数"] == 2
+    assert summary["净利润(元)"] == "180.00"
+    assert summary["单均净利润(元)"] == "90.00"
+
+    path = tmp_path / "quarterly-average-profit.csv"
+    module.export_quarterly_summary_csv(rows, path)
+    raw = path.read_bytes()
+    assert raw.startswith(bytes([0xEF, 0xBB, 0xBF]))
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["订单数"] == "2"
+    assert exported["单均净利润(元)"] == "90.00"
+    text = raw.decode("utf-8-sig")
+    assert "QAVG-ORDER" not in text and "QAVG-1A" not in text

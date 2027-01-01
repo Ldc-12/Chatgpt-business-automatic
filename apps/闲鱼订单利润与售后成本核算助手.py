@@ -223,7 +223,7 @@ class App:
             lines.append(
                 f"{quarter}｜订单 {item['订单数']} 笔｜售后 {item['售后订单数']} 笔｜退款占实收 {item['售后退款占比(%)'] + '%' if item['售后退款占比(%)'] else '未计算'}\n"
                 f"净收入 ¥{item['净收入(元)']}｜成本支出 ¥{item['成本支出(元)']}｜"
-                f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}"
+                f"售后回收 ¥{item['售后回收(元)']}｜净利润 ¥{item['净利润(元)']}｜单均净利润 ¥{item['单均净利润(元)']}"
             )
         messagebox.showinfo("季度利润汇总", "\n\n".join(lines))
 

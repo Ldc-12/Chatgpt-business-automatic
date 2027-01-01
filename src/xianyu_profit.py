@@ -578,6 +578,7 @@ def quarterly_summary(rows: list[dict]) -> dict:
     return {
         key: {
             "季度": value["季度"], "订单数": len(value["_order_ids"]),
+            "单均净利润(元)": _money(value["净利润(元)"] / Decimal(len(value["_order_ids"])), "季度单均净利润"),
             "售后订单数": len(value["_after_sales_order_ids"]),
             "售后退款占比(%)": (
                 format((value["售后退款(元)"] / value["买家实付基数(元)"] * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
@@ -607,7 +608,7 @@ def export_quarterly_summary_csv(rows: list[dict], path) -> None:
     """Write an aggregate-only quarterly report as UTF-8 BOM CSV."""
     fields = (
         "季度", "订单数", "售后订单数", "买家实付(元)", "售后退款(元)", "售后退款占比(%)",
-        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)",
+        "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "单均净利润(元)",
     )
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")

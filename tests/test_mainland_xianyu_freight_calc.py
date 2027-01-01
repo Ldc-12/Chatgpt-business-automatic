@@ -12,7 +12,7 @@ def rate(**changes):
         "规则编号": "FR-001", "承运商": "中通快递", "目的地区关键词": "全国",
         "抛重系数(cm³/kg)": "6000", "首重(kg)": "1", "首费(元)": "8",
         "续重单位(kg)": "0.5", "续费(元)": "2", "附加费(元)": "1",
-        "有效起始日期": "2026-01-01", "有效结束日期": "2026-12-31", "备注": "测试费率",
+        "有效起始日期": "2026-01-01", "有效结束日期": "2099-12-31", "备注": "测试费率",
     }
     row.update(changes)
     return row
@@ -313,3 +313,12 @@ def test_manual_data_path_uses_valid_inline_code_and_single_windows_separators()
     manual = (root / "docs" / "manuals" / "38-闲鱼运费试算与包装规格助手-用户说明书.md").read_text(encoding="utf-8")
     line = next(line for line in manual.splitlines() if line.startswith("默认数据位置："))
     assert line == "默认数据位置：`%LOCALAPPDATA%\\MainlandBusinessTools\\xianyu_freight_calculator.json`。"
+
+
+def test_default_rate_fixture_remains_valid_after_year_boundary():
+    # The shared test fixture must not expire at the end of the previous year;
+    # explicit expiry behavior is covered by test_rule_validity_window_is_enforced.
+    selected = module.match_rate(
+        [rate()], "中通快递", "广东省广州市", on_date=module.date(2027, 1, 1)
+    )
+    assert selected["规则编号"] == "FR-001"

@@ -419,12 +419,13 @@ def test_quarterly_loss_rate_counts_combined_order_profit_not_detail_rows(tmp_pa
         sample(**{**zero_costs, "记录编号": "LOSS-A1", "订单编号": "LOSS-ORDER-A", "成交日期": "2027-01-02", "买家实付金额(元)": "20", "商品成本(元)": "0"}),
         sample(**{**zero_costs, "记录编号": "LOSS-A2", "订单编号": "LOSS-ORDER-A", "成交日期": "2027-01-02", "商品/SKU": "第二明细", "买家实付金额(元)": "10", "商品成本(元)": "40"}),
         sample(**{**zero_costs, "记录编号": "LOSS-B1", "订单编号": "LOSS-ORDER-B", "成交日期": "2027-01-03", "买家实付金额(元)": "30", "商品成本(元)": "10"}),
+        sample(**{**zero_costs, "记录编号": "LOSS-C1", "订单编号": "LOSS-ORDER-C", "成交日期": "2027-01-04", "买家实付金额(元)": "15", "商品成本(元)": "15"}),
     ]
     report = module.quarterly_summary(rows)["2027-Q1"]
-    assert report["订单数"] == 2
+    assert report["订单数"] == 3
     assert report["净利润(元)"] == "10.00"
     assert report["亏损订单数"] == 1
-    assert report["亏损订单率(%)"] == "50.00"
+    assert report["亏损订单率(%)"] == "33.33"
 
     path = tmp_path / "quarterly-loss.csv"
     module.export_quarterly_summary_csv(rows, path)

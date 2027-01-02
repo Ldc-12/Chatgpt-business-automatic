@@ -408,6 +408,33 @@ def test_quarterly_summary_handles_empty_rows():
     assert module.quarterly_summary([]) == {}
 
 
+def test_quarterly_loss_rate_counts_combined_order_profit_not_detail_rows(tmp_path):
+    zero_costs = {
+        "包装成本(元)": "0", "发货运费(元)": "0", "平台费率(%)": "0",
+        "平台固定费用(元)": "0", "实际平台费用(元)": "0", "推广费用(元)": "0",
+        "售后退款(元)": "0", "售后补偿(元)": "0", "退货运费(元)": "0",
+        "售后回收金额(元)": "0", "订单状态": "已完成",
+    }
+    rows = [
+        sample(**{**zero_costs, "记录编号": "LOSS-A1", "订单编号": "LOSS-ORDER-A", "成交日期": "2027-01-02", "买家实付金额(元)": "20", "商品成本(元)": "0"}),
+        sample(**{**zero_costs, "记录编号": "LOSS-A2", "订单编号": "LOSS-ORDER-A", "成交日期": "2027-01-02", "商品/SKU": "第二明细", "买家实付金额(元)": "10", "商品成本(元)": "40"}),
+        sample(**{**zero_costs, "记录编号": "LOSS-B1", "订单编号": "LOSS-ORDER-B", "成交日期": "2027-01-03", "买家实付金额(元)": "30", "商品成本(元)": "10"}),
+    ]
+    report = module.quarterly_summary(rows)["2027-Q1"]
+    assert report["订单数"] == 2
+    assert report["净利润(元)"] == "0.00"
+    assert report["亏损订单数"] == 1
+    assert report["亏损订单率(%)"] == "50.00"
+
+    path = tmp_path / "quarterly-loss.csv"
+    module.export_quarterly_summary_csv(rows, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        exported = next(csv.DictReader(handle))
+    assert exported["亏损订单数"] == "1"
+    assert exported["亏损订单率(%)"] == "50.00"
+    assert "LOSS-ORDER" not in path.read_text(encoding="utf-8-sig")
+
+
 
 def test_monthly_summary_exposes_after_sales_rate_and_profit_margin_with_zero_revenue_guard():
     rows = [
@@ -477,6 +504,7 @@ def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     assert "订单数" in text and "净利润(元)" in text
     assert "售后订单率(%)" in text and "净利润率(%)" in text
     assert "售后退款占比(%)" in text
+    assert "亏损订单数" in text and "亏损订单率(%)" in text
     with path.open(encoding="utf-8-sig", newline="") as handle:
         monthly_row = next(csv.DictReader(handle))
     assert monthly_row["售后退款占比(%)"] == "12.50"

@@ -562,8 +562,11 @@ def quarterly_summary(rows: list[dict]) -> dict:
             "买家实付基数(元)": Decimal("0"),
             "净收入(元)": Decimal("0"), "成本支出(元)": Decimal("0"),
             "售后回收(元)": Decimal("0"), "净利润(元)": Decimal("0"),
+            "_order_profit": {},
         })
         bucket["_order_ids"].add(item["订单编号"])
+        order_id = item["订单编号"]
+        bucket["_order_profit"][order_id] = bucket["_order_profit"].get(order_id, Decimal("0")) + Decimal(calc["净利润(元)"])
         for field, source in (("买家实付(元)", "买家实付金额(元)"),
                               ("售后退款(元)", "售后退款(元)"),
                               ("净收入(元)", "订单净收入(元)"),
@@ -579,6 +582,8 @@ def quarterly_summary(rows: list[dict]) -> dict:
         key: {
             "季度": value["季度"], "订单数": len(value["_order_ids"]),
             "单均净利润(元)": _money(value["净利润(元)"] / Decimal(len(value["_order_ids"])), "季度单均净利润"),
+            "亏损订单数": sum(1 for profit in value["_order_profit"].values() if profit < 0),
+            "亏损订单率(%)": format((Decimal(sum(1 for profit in value["_order_profit"].values() if profit < 0)) / Decimal(len(value["_order_ids"])) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f"),
             "售后订单数": len(value["_after_sales_order_ids"]),
             "售后退款占比(%)": (
                 format((value["售后退款(元)"] / value["买家实付基数(元)"] * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
@@ -607,7 +612,7 @@ def export_monthly_summary_csv(rows: list[dict], path) -> None:
 def export_quarterly_summary_csv(rows: list[dict], path) -> None:
     """Write an aggregate-only quarterly report as UTF-8 BOM CSV."""
     fields = (
-        "季度", "订单数", "售后订单数", "买家实付(元)", "售后退款(元)", "售后退款占比(%)",
+        "季度", "订单数", "售后订单数", "亏损订单数", "亏损订单率(%)", "买家实付(元)", "售后退款(元)", "售后退款占比(%)",
         "净收入(元)", "成本支出(元)", "售后回收(元)", "净利润(元)", "单均净利润(元)",
     )
     buffer = io.StringIO(newline="")

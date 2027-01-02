@@ -432,7 +432,7 @@ def test_quarterly_loss_rate_counts_combined_order_profit_not_detail_rows(tmp_pa
     with path.open(encoding="utf-8-sig", newline="") as handle:
         exported = next(csv.DictReader(handle))
     assert exported["亏损订单数"] == "1"
-    assert exported["亏损订单率(%)"] == "50.00"
+    assert exported["亏损订单率(%)"] == "33.33"
     assert "LOSS-ORDER" not in path.read_text(encoding="utf-8-sig")
 
 

@@ -504,7 +504,6 @@ def test_monthly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     assert "订单数" in text and "净利润(元)" in text
     assert "售后订单率(%)" in text and "净利润率(%)" in text
     assert "售后退款占比(%)" in text
-    assert "亏损订单数" in text and "亏损订单率(%)" in text
     with path.open(encoding="utf-8-sig", newline="") as handle:
         monthly_row = next(csv.DictReader(handle))
     assert monthly_row["售后退款占比(%)"] == "12.50"
@@ -542,6 +541,7 @@ def test_quarterly_summary_csv_exports_aggregate_only_with_bom(tmp_path):
     assert "2026-Q1" in text and "2026-Q2" in text
     assert "订单数" in text and "净利润(元)" in text
     assert "售后退款占比(%)" in text
+    assert "亏损订单数" in text and "亏损订单率(%)" in text
     with path.open(encoding="utf-8-sig", newline="") as handle:
         exported = list(csv.DictReader(handle))
     assert exported[0]["售后退款占比(%)"] == "16.67"

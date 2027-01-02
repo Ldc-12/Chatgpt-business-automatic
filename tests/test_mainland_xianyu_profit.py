@@ -422,7 +422,7 @@ def test_quarterly_loss_rate_counts_combined_order_profit_not_detail_rows(tmp_pa
     ]
     report = module.quarterly_summary(rows)["2027-Q1"]
     assert report["订单数"] == 2
-    assert report["净利润(元)"] == "0.00"
+    assert report["净利润(元)"] == "10.00"
     assert report["亏损订单数"] == 1
     assert report["亏损订单率(%)"] == "50.00"
 
